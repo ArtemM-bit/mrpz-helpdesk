@@ -6,8 +6,10 @@ using Support.Api.Services;
 
 namespace Support.UnitTests;
 
+// Перевіряє створення заявки через валідатор і репозиторій.
 public sealed class TicketCreationServiceTests
 {
+    // Валідний запит зберігає нормалізовану заявку з серверними полями й повертає її дані.
     [Fact]
     public async Task CreateAsync_ValidRequest_SavesTicketAndReturnsSavedResponse()
     {
@@ -19,6 +21,7 @@ public sealed class TicketCreationServiceTests
 
         var result = await service.CreateAsync(request);
 
+        // Результат містить DTO, а FakeTicketRepository дає змогу окремо перевірити переданий на збереження запис.
         Assert.True(result.IsValid);
         Assert.NotNull(result.Ticket);
         Assert.NotEqual(Guid.Empty, result.Ticket.Id);
@@ -36,6 +39,7 @@ public sealed class TicketCreationServiceTests
         Assert.Equal(createdAt, savedTicket.CreatedAt);
     }
 
+    // Помилки повертаються за полями, а список збережених заявок залишається порожнім.
     [Fact]
     public async Task CreateAsync_InvalidRequest_ReturnsFieldErrorsWithoutSavingTicket()
     {
@@ -46,12 +50,14 @@ public sealed class TicketCreationServiceTests
 
         var result = await service.CreateAsync(request);
 
+        // Перевіряємо помилку поля Title й те, що репозиторій не отримав заявки на збереження.
         Assert.False(result.IsValid);
         Assert.Null(result.Ticket);
         Assert.Contains(nameof(CreateTicketRequest.Title), result.Errors.Keys);
         Assert.Empty(repository.AddedTickets);
     }
 
+    // Підключає реальний валідатор, переданий репозиторій і контрольований час.
     private static ITicketCreationService CreateService(
         SupportDbContext context,
         ITicketRepository repository,
@@ -61,6 +67,7 @@ public sealed class TicketCreationServiceTests
         return new TicketCreationService(repository, validator, new FixedClock(createdAt));
     }
 
+    // Повертає валідний запит для перевірки створення.
     private static CreateTicketRequest ValidRequest() => new()
     {
         Title = "Printer issue",
@@ -69,6 +76,7 @@ public sealed class TicketCreationServiceTests
         Priority = Priority.High
     };
 
+    // Створює ізольований контекст, у якому валідатор може знайти категорію.
     private static async Task<SupportDbContext> CreateContextWithCategoryAsync()
     {
         var options = new DbContextOptionsBuilder<SupportDbContext>()
@@ -79,47 +87,58 @@ public sealed class TicketCreationServiceTests
         return context;
     }
 
+    // Дає тесту точний очікуваний час створення.
     private sealed class FixedClock(DateTimeOffset utcNow) : IClock
     {
         public DateTimeOffset UtcNow { get; } = utcNow;
     }
 
+    // Збирає передані на збереження заявки у списку.
     private sealed class FakeTicketRepository : ITicketRepository
     {
         public List<Ticket> AddedTickets { get; } = [];
 
+        // Фіксує заявку, яку сервіс передав репозиторію.
         public Task AddAsync(Ticket ticket, CancellationToken cancellationToken = default)
         {
             AddedTickets.Add(ticket);
             return Task.CompletedTask;
         }
 
+        // Шукає заявку за ID серед заявок, які вже передали в AddAsync.
         public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(AddedTickets.SingleOrDefault(ticket => ticket.Id == id));
         }
 
+        // Імітує відсутність заявки для призначення.
         public Task<Ticket?> GetForAssignmentAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(null);
 
+        // Повертає порожню вибірку, оскільки ці тести не використовують пошук.
         public Task<IReadOnlyList<Ticket>> SearchAsync(
             TicketSearchRequest search,
             CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Ticket>>([]);
 
+        // Викидає виняток, якщо тест несподівано запитує статистику.
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
+        // Імітує відсутність користувача.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(null);
 
+        // Імітує додавання коментаря без запису в базу.
         public Task AddCommentAsync(TicketComment comment, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        // Повертає порожній список коментарів.
         public Task<IReadOnlyList<TicketComment>> GetCommentsByTicketIdAsync(
             Guid ticketId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<TicketComment>>([]);
 
+        // Імітує збереження змін без доступу до бази.
         public Task SaveChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

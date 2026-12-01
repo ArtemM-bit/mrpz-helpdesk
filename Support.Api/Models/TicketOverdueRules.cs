@@ -1,7 +1,9 @@
 namespace Support.Api.Models;
 
+// Доменне правило для обчислення ознаки прострочення заявки.
 public static class TicketOverdueRules
 {
+    // Лише активна заявка з установленим терміном, строго меншим за поточний час, вважається простроченою.
     public static bool IsOverdue(Ticket ticket, DateTimeOffset now)
     {
         return ticket.DueAt.HasValue

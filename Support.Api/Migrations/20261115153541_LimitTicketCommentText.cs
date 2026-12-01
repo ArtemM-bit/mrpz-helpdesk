@@ -4,9 +4,11 @@
 
 namespace Support.Api.Migrations
 {
+    // Обмежує довжину тексту коментаря на рівні бази даних.
     /// <inheritdoc />
     public partial class LimitTicketCommentText : Migration
     {
+        // Обмежує довжину Unicode-тексту коментаря до 2000 символів на рівні БД.
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -20,6 +22,7 @@ namespace Support.Api.Migrations
                 oldType: "nvarchar(max)");
         }
 
+        // Повертає попередній тип nvarchar(max).
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {

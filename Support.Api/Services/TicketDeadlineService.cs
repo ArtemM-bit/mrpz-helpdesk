@@ -5,10 +5,12 @@ using Support.Api.Models;
 
 namespace Support.Api.Services;
 
+// Перевіряє та зберігає термін виконання активної заявки.
 public sealed class TicketDeadlineService(
     ITicketRepository ticketRepository,
     IClock clock) : ITicketDeadlineService
 {
+    // Підтримує час із хвилинами, секундами або дробовими секундами та явним зміщенням.
     private static readonly string[] DueAtFormats =
     [
         "yyyy-MM-dd'T'HH:mmzzz",
@@ -16,6 +18,7 @@ public sealed class TicketDeadlineService(
         "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFzzz"
     ];
 
+    // Оновлює термін лише для активної заявки та лише на майбутній момент.
     public async Task<TicketDeadlineResult> UpdateAsync(
         Guid ticketId,
         UpdateDeadlineRequest request,
@@ -23,6 +26,7 @@ public sealed class TicketDeadlineService(
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // Репозиторій повертає заявку, яку EF Core може оновити, або null для невідомого ID.
         var ticket = await ticketRepository.GetForAssignmentAsync(ticketId, cancellationToken);
         if (ticket is null)
         {
@@ -39,6 +43,7 @@ public sealed class TicketDeadlineService(
             return InvalidDueAt("Дата має бути у форматі ISO 8601 з часовим зміщенням або Z.");
         }
 
+        // Порівнюємо дату з одним UTC-моментом і повторно використовуємо його для відповіді.
         var now = clock.UtcNow.ToUniversalTime();
         dueAt = dueAt.ToUniversalTime();
         if (dueAt <= now)
@@ -47,11 +52,13 @@ public sealed class TicketDeadlineService(
         }
 
         ticket.DueAt = dueAt;
+        // Зберігаємо новий DueAt і формуємо відповідь з тим самим now, за яким перевіряли дату.
         await ticketRepository.SaveChangesAsync(cancellationToken);
 
         return new TicketDeadlineResult(ticket.ToResponse(now), TicketDeadlineError.None, EmptyErrors());
     }
 
+    // Читає прийняті формати часу незалежно від регіональних налаштувань сервера.
     private static bool TryParseDueAt(string? value, out DateTimeOffset dueAt)
     {
         dueAt = default;
@@ -60,6 +67,7 @@ public sealed class TicketDeadlineService(
             return false;
         }
 
+        // Суфікс Z перетворюємо на нульове зміщення для спільного шаблону розбору.
         var normalizedValue = value.EndsWith('Z')
             ? value[..^1] + "+00:00"
             : value;
@@ -72,6 +80,7 @@ public sealed class TicketDeadlineService(
             out dueAt);
     }
 
+    // Формує помилку, яку клієнт може показати біля поля DueAt.
     private static TicketDeadlineResult InvalidDueAt(string message) =>
         new(
             null,
@@ -81,6 +90,7 @@ public sealed class TicketDeadlineService(
                 [nameof(UpdateDeadlineRequest.DueAt)] = [message]
             });
 
+    // Повертає порожній набір для успіху та помилок, що стосуються заявки загалом.
     private static IReadOnlyDictionary<string, string[]> EmptyErrors() =>
         new Dictionary<string, string[]>();
 }

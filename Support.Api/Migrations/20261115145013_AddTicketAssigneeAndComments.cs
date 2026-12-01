@@ -7,9 +7,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Support.Api.Migrations
 {
+    // Додає користувачів, призначення відповідальних і коментарі до заявок.
     /// <inheritdoc />
     public partial class AddTicketAssigneeAndComments : Migration
     {
+        // Додає відповідального, час вирішення, користувачів і коментарі до схеми БД.
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -90,6 +92,7 @@ namespace Support.Api.Migrations
                 table: "TicketComments",
                 column: "TicketId");
 
+            // Після видалення відповідального заявка залишається в базі з AssigneeId = null.
             migrationBuilder.AddForeignKey(
                 name: "FK_Tickets_Users_AssigneeId",
                 table: "Tickets",
@@ -99,6 +102,7 @@ namespace Support.Api.Migrations
                 onDelete: ReferentialAction.SetNull);
         }
 
+        // Прибирає залежні зв’язки перед видаленням нових таблиць і полів.
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {

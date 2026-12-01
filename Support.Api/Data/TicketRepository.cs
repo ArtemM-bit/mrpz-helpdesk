@@ -4,14 +4,18 @@ using Support.Api.Models;
 
 namespace Support.Api.Data;
 
+// Реалізує доступ до даних заявок через EF Core.
 public sealed class TicketRepository(SupportDbContext dbContext) : ITicketRepository
 {
+    // Додає нову заявку та одразу записує її в базу.
     public async Task AddAsync(Ticket ticket, CancellationToken cancellationToken = default)
     {
+        // AddAsync позначає заявку як нову в контексті. SQL INSERT виконується під час SaveChangesAsync.
         await dbContext.Tickets.AddAsync(ticket, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    // Читає заявку без відстеження змін, оскільки її використовують для відповіді API.
     public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return dbContext.Tickets
@@ -19,18 +23,21 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             .SingleOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
     }
 
+    // Повертає відстежувану заявку, щоб подальше SaveChangesAsync записало її зміни.
     public Task<Ticket?> GetForAssignmentAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return dbContext.Tickets
             .SingleOrDefaultAsync(ticket => ticket.Id == id, cancellationToken);
     }
 
+    // Формує запит до БД із необов’язковими фільтрами та переданим напрямком сортування.
     public async Task<IReadOnlyList<Ticket>> SearchAsync(
         TicketSearchRequest search,
         CancellationToken cancellationToken = default)
     {
         IQueryable<Ticket> query = dbContext.Tickets.AsNoTracking();
 
+        // Кожен заданий фільтр звужує попередню вибірку. Умови поєднуються через AND.
         if (search.Status.HasValue)
         {
             query = query.Where(ticket => ticket.Status == search.Status.Value);
@@ -51,6 +58,7 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             query = query.Where(ticket => ticket.AssigneeId == search.AssigneeId.Value);
         }
 
+        // Текстовий фільтр шукає підрядок у заголовку або описі без урахування регістру.
         var searchText = search.Search?.Trim();
         if (!string.IsNullOrEmpty(searchText))
         {
@@ -60,14 +68,17 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
                 || ticket.Description.ToLower().Contains(normalizedSearchText));
         }
 
+        // ID забезпечує сталий порядок для заявок з однаковим часом створення.
         var sortDirection = search.SortDirection?.Trim();
         query = string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase)
             ? query.OrderBy(ticket => ticket.CreatedAt).ThenBy(ticket => ticket.Id)
             : query.OrderByDescending(ticket => ticket.CreatedAt).ThenBy(ticket => ticket.Id);
 
+        // Попередні Where та OrderBy будують запит. ToListAsync виконує його в БД і повертає список.
         return await query.ToListAsync(cancellationToken);
     }
 
+    // Підраховує заявки за категоріями, а потім додає нуль для категорій без заявок.
     public async Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
         CancellationToken cancellationToken = default)
     {
@@ -91,6 +102,7 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             .ToList();
     }
 
+    // Відбирає прострочені активні заявки й сортує за терміном виконання, а для однакових термінів — за ID.
     public async Task<IReadOnlyList<Ticket>> GetOverdueAsync(
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
@@ -106,17 +118,20 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             .ToListAsync(cancellationToken);
     }
 
+    // Повертає користувача із заданим ID або null за відсутності.
     public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         return dbContext.Users.SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
     }
 
+    // Додає коментар і одразу зберігає його в базі.
     public async Task AddCommentAsync(TicketComment comment, CancellationToken cancellationToken = default)
     {
         await dbContext.TicketComments.AddAsync(comment, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    // Читає коментарі від найстарішого до найновішого, з додатковим сортуванням за ID.
     public async Task<IReadOnlyList<TicketComment>> GetCommentsByTicketIdAsync(
         Guid ticketId,
         CancellationToken cancellationToken = default)
@@ -129,6 +144,7 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             .ToListAsync(cancellationToken);
     }
 
+    // Записує зміни сутностей, які відстежує поточний контекст.
     public Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         return dbContext.SaveChangesAsync(cancellationToken);

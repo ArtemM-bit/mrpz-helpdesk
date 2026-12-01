@@ -5,11 +5,13 @@ using Support.Api.Models;
 
 namespace Support.Api.Services;
 
+// Застосовує правила створення коментаря та визначає автора на сервері.
 public sealed class TicketCommentService(
     ITicketRepository ticketRepository,
     ICurrentUserContext currentUserContext,
     IClock clock) : ITicketCommentService
 {
+    // Перевіряє текст, заявку та користувача перед збереженням коментаря.
     public async Task<TicketCommentResult> CreateAsync(
         Guid ticketId,
         CreateCommentRequest request,
@@ -21,17 +23,20 @@ public sealed class TicketCommentService(
             return new TicketCommentResult(null, TicketCommentError.InvalidText);
         }
 
+        // Потрібна наявна заявка, щоб прив’язати до неї коментар і перевірити її статус.
         var ticket = await ticketRepository.GetForAssignmentAsync(ticketId, cancellationToken);
         if (ticket is null)
         {
             return new TicketCommentResult(null, TicketCommentError.TicketNotFound);
         }
 
+        // Ідентифікатор з контексту має бути числом у форматі без знаків і пробілів.
         if (!int.TryParse(currentUserContext.UserId, NumberStyles.None, CultureInfo.InvariantCulture, out var authorId))
         {
             return new TicketCommentResult(null, TicketCommentError.AuthorNotFound);
         }
 
+        // Коректний формат ID ще не гарантує існування користувача. Перевіряємо запис у БД.
         var author = await ticketRepository.GetUserByIdAsync(authorId, cancellationToken);
         if (author is null)
         {
@@ -43,6 +48,7 @@ public sealed class TicketCommentService(
             return new TicketCommentResult(null, TicketCommentError.TicketClosed);
         }
 
+        // UUID і час генерує сервер після проходження всіх перевірок.
         var comment = new TicketComment
         {
             Id = Guid.NewGuid(),
@@ -53,6 +59,7 @@ public sealed class TicketCommentService(
             Author = author
         };
 
+        // Репозиторій записує коментар у БД. Після цього повертаємо DTO з його ID, автором і часом.
         await ticketRepository.AddCommentAsync(comment, cancellationToken);
 
         return new TicketCommentResult(

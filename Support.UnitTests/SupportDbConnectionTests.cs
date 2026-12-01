@@ -5,8 +5,10 @@ using Support.Api.Models;
 
 namespace Support.UnitTests;
 
+// Перевіряє з’єднання, міграції та зовнішні ключі на реальному SQL Server.
 public sealed class SupportDbConnectionTests
 {
+    // Виконує SELECT 1, щоб перевірити встановлення з’єднання й виконання команди.
     [Fact]
     public async Task SupportDatabase_connection_executes_select_one()
     {
@@ -33,6 +35,7 @@ public sealed class SupportDbConnectionTests
         Assert.Equal(1, result);
     }
 
+    // Повторна міграція зберігає п’ять унікальних категорій, а зовнішній ключ відхиляє невідому категорію.
     [Fact]
     public async Task SupportDatabase_migrationsAreRepeatableAndRejectUnknownCategory()
     {
@@ -63,6 +66,7 @@ public sealed class SupportDbConnectionTests
         await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync());
     }
 
+    // Заявка без відповідального зберігається, а коментарі з неіснуючим автором або заявкою відхиляються.
     [Fact]
     public async Task SupportDatabase_AllowsUnassignedTicketsAndRejectsCommentsWithUnknownReferences()
     {
@@ -114,6 +118,7 @@ public sealed class SupportDbConnectionTests
             await Assert.ThrowsAsync<DbUpdateException>(() => dbContext.SaveChangesAsync());
             dbContext.ChangeTracker.Clear();
         }
+        // Видаляємо створену для тесту заявку, навіть якщо одна з перевірок завершилася помилкою.
         finally
         {
             dbContext.ChangeTracker.Clear();
@@ -122,6 +127,7 @@ public sealed class SupportDbConnectionTests
         }
     }
 
+    // Читає рядок підключення з тестової копії конфігурації та змінних середовища.
     private static string GetSupportDatabaseConnectionString()
     {
         var configuration = new ConfigurationBuilder()

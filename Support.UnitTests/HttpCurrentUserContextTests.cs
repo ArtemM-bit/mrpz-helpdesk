@@ -7,8 +7,10 @@ using Support.Api.Services;
 
 namespace Support.UnitTests;
 
+// Перевіряє пріоритет claim і умови використання заголовка X-User-Id.
 public sealed class HttpCurrentUserContextTests
 {
+    // Локальний заголовок дає ID автора, а запит залишається анонімним.
     [Fact]
     public void Development_AnonymousRequest_UsesHeaderWithoutAuthenticating()
     {
@@ -18,6 +20,7 @@ public sealed class HttpCurrentUserContextTests
         Assert.False(context.IsAuthenticated);
     }
 
+    // Заголовок анонімного запиту ігнорується поза Development.
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
@@ -26,6 +29,7 @@ public sealed class HttpCurrentUserContextTests
         Assert.Null(CreateContext(environment, "2").UserId);
     }
 
+    // Резервний заголовок має містити рівно одне значення.
     [Fact]
     public void Development_MissingOrMultipleHeaderValues_ReturnsNoUser()
     {
@@ -33,6 +37,7 @@ public sealed class HttpCurrentUserContextTests
         Assert.Null(CreateContext(Environments.Development, new[] { "1", "2" }).UserId);
     }
 
+    // Для автентифікованого запиту джерелом ID є claim у будь-якому середовищі.
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
@@ -46,6 +51,7 @@ public sealed class HttpCurrentUserContextTests
         Assert.True(context.IsAuthenticated);
     }
 
+    // Автентифікований запит без claim ID залишається без визначеного користувача.
     [Fact]
     public void AuthenticatedRequestWithoutId_DoesNotFallBackToHeader()
     {
@@ -54,6 +60,7 @@ public sealed class HttpCurrentUserContextTests
         Assert.Null(CreateContext(Environments.Development, "2", user).UserId);
     }
 
+    // Створює HTTP-контекст із заданим користувачем, середовищем і значеннями заголовка.
     private static HttpCurrentUserContext CreateContext(
         string environment, StringValues header, ClaimsPrincipal? user = null)
     {
@@ -69,6 +76,7 @@ public sealed class HttpCurrentUserContextTests
             new TestEnvironment { EnvironmentName = environment });
     }
 
+    // Підміняє середовище хоста для перевірки гілки Development.
     private sealed class TestEnvironment : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Development;

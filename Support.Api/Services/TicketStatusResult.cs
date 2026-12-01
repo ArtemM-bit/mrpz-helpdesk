@@ -2,6 +2,7 @@ using Support.Api.DTOs;
 
 namespace Support.Api.Services;
 
+// Коди успіху та відмови під час зміни статусу.
 public enum TicketStatusError
 {
     None,
@@ -11,6 +12,7 @@ public enum TicketStatusError
     AssigneeRequired
 }
 
+// Повертає оновлену заявку або конкретне порушення правил переходу.
 public sealed record TicketStatusResult(
     TicketResponse? Ticket,
     TicketStatusError Error)

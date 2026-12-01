@@ -2,6 +2,7 @@ using Support.Api.DTOs;
 
 namespace Support.Api.Services;
 
+// Можливі результати оновлення терміну виконання.
 public enum TicketDeadlineError
 {
     None,
@@ -10,6 +11,7 @@ public enum TicketDeadlineError
     InvalidStatus
 }
 
+// Містить оновлену заявку, код результату й помилки поля DueAt, якщо вони є.
 public sealed record TicketDeadlineResult(
     TicketResponse? Ticket,
     TicketDeadlineError Error,

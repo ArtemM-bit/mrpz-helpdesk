@@ -6,8 +6,10 @@ using Support.Api.Services;
 
 namespace Support.UnitTests;
 
+// Перевіряє умови зміни відповідального та збереження заявки.
 public sealed class TicketAssignmentServiceTests
 {
+    // Повторне читання через інший контекст підтверджує зміну відповідального та збереження попереднього статусу.
     [Fact]
     public async Task AssignAsync_ValidRequest_ReplacesAssigneeAndPreservesStatusAfterReload()
     {
@@ -42,6 +44,7 @@ public sealed class TicketAssignmentServiceTests
         Assert.Equal(Status.InProgress, savedTicket.Status);
     }
 
+    // Для невідомої заявки сервіс повертає TicketNotFound без збереження.
     [Fact]
     public async Task AssignAsync_MissingTicket_DoesNotSave()
     {
@@ -56,6 +59,7 @@ public sealed class TicketAssignmentServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Невідомий користувач і користувач без ролі підтримки не можуть стати відповідальними.
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -76,6 +80,7 @@ public sealed class TicketAssignmentServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // У закритої заявки залишається попередній відповідальний.
     [Fact]
     public async Task AssignAsync_ClosedTicket_DoesNotChangeOrSave()
     {
@@ -92,11 +97,13 @@ public sealed class TicketAssignmentServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Дає кільком контекстам доступ до однієї тестової бази InMemory за її назвою.
     private static DbContextOptions<SupportDbContext> CreateOptions(string databaseName) =>
         new DbContextOptionsBuilder<SupportDbContext>()
             .UseInMemoryDatabase(databaseName)
             .Options;
 
+    // Готує заявку із заданим статусом і попереднім відповідальним.
     private static Ticket CreateTicket(Status status, int assigneeId) => new()
     {
         Id = Guid.NewGuid(),
@@ -109,36 +116,46 @@ public sealed class TicketAssignmentServiceTests
         AssigneeId = assigneeId
     };
 
+    // Повертає задані заявку й користувача та рахує спроби збереження.
     private sealed class FakeTicketRepository(Ticket ticket, User? user) : ITicketRepository
     {
         public int SaveCount { get; private set; }
 
+        // Імітує додавання заявки без запису в базу.
         public Task AddAsync(Ticket value, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        // Повертає підготовлену заявку, якщо її ID збігається.
         public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(ticket.Id == id ? ticket : null);
 
+        // Повертає підготовлену заявку за ID для перевірки змін.
         public Task<Ticket?> GetForAssignmentAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(ticket.Id == id ? ticket : null);
 
+        // Повертає порожню вибірку, оскільки ці тести не використовують пошук.
         public Task<IReadOnlyList<Ticket>> SearchAsync(
             TicketSearchRequest search,
             CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Ticket>>([]);
 
+        // Викидає виняток, якщо тест несподівано запитує статистику.
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
+        // Повертає підготовленого користувача, якщо його ID збігається.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(user?.Id == id ? user : null);
 
+        // Імітує додавання коментаря без запису в базу.
         public Task AddCommentAsync(TicketComment comment, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        // Повертає порожній список коментарів.
         public Task<IReadOnlyList<TicketComment>> GetCommentsByTicketIdAsync(
             Guid ticketId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<TicketComment>>([]);
 
+        // Рахує виклики збереження призначення.
         public Task SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             SaveCount++;

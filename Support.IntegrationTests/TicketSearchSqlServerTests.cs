@@ -7,8 +7,10 @@ using Support.Api.Models;
 
 namespace Support.IntegrationTests;
 
+// Перевіряє SQL-пошук і статистику на SQL Server із тими самими правилами порівняння тексту, що й у базі API.
 public sealed class TicketSearchSqlServerTests
 {
+    // Після очищення заявок усі п’ять початкових категорій мають нульову кількість.
     [Fact]
     public async Task EmptyDatabase_HasZeroStatistics()
     {
@@ -21,6 +23,7 @@ public sealed class TicketSearchSqlServerTests
         Assert.Equal(0, statistics.Sum(category => category.TicketCount));
     }
 
+    // Перевіряє, що І/і, Є/є, Ї/ї та Ґ/ґ збігаються для пошуку в обох регістрах.
     [Fact]
     public async Task SearchAsync_MatchesUkrainianCasePairsUsingApiDatabaseCollation()
     {
@@ -53,6 +56,7 @@ public sealed class TicketSearchSqlServerTests
         }
     }
 
+    // Лише одна заявка відповідає тексту, категорії, статусу, пріоритету та відповідальному одночасно.
     [Fact]
     public async Task SearchAsync_CombinesStatusPriorityAndCategoryFilters()
     {
@@ -67,6 +71,7 @@ public sealed class TicketSearchSqlServerTests
         await database.Context.SaveChangesAsync();
 
         var repository = new TicketRepository(database.Context);
+        // У двох запитах змінюється лише регістр тексту. SQL Server має повернути однакові ID за тих самих фільтрів.
         var upperCaseSearch = await repository.SearchAsync(new TicketSearchRequest(
             Search: "ҐАНОК",
             CategoryId: 1,
@@ -86,6 +91,7 @@ public sealed class TicketSearchSqlServerTests
         Assert.Equal([expected.Id], lowerCaseSearch.Select(ticket => ticket.Id));
     }
 
+    // Реальний SQL-запит шукає символи LIKE буквально. Невідомі ID категорії та працівника дають порожню вибірку.
     [Fact]
     public async Task SearchAsync_TreatsLikeSpecialCharactersLiterallyAndReturnsNoResultsForUnknownIds()
     {
@@ -116,6 +122,7 @@ public sealed class TicketSearchSqlServerTests
         Assert.Empty(unknownAssignee);
     }
 
+    // Створює запис з потрібними умовами пошуку і фіксованим часом.
     private static Ticket CreateTicket(
         string title,
         Guid id,
@@ -134,14 +141,17 @@ public sealed class TicketSearchSqlServerTests
         AssigneeId = assigneeId
     };
 
+    // Перетворює число на передбачуваний UUID для порівняння вибірок.
     private static Guid Id(int value) => Guid.Parse($"00000000-0000-0000-0000-{value:D12}");
 
+    // Готує окрему тестову базу й обмежує операції очищення базою SupportDbTests.
     private sealed class SqlServerTestDatabase : IAsyncDisposable
     {
         private const string TestDatabaseName = "SupportDbTests";
         private const string ProductionDatabaseName = "SupportDb";
         private readonly string _connectionString;
 
+        // Прив’язує контекст і рядок підключення до підготовленої тестової бази.
         private SqlServerTestDatabase(SupportDbContext context, string connectionString)
         {
             Context = context;
@@ -150,6 +160,7 @@ public sealed class TicketSearchSqlServerTests
 
         public SupportDbContext Context { get; }
 
+        // Звіряє параметри бази, застосовує міграції та очищає дані між тестами.
         public static async Task<SqlServerTestDatabase> CreateAsync()
         {
             var connectionString = GetTestConnectionString();
@@ -166,8 +177,10 @@ public sealed class TicketSearchSqlServerTests
             return new SqlServerTestDatabase(context, connectionString);
         }
 
+        // Звільняє контекст EF Core після завершення тесту.
         public async ValueTask DisposeAsync() => await Context.DisposeAsync();
 
+        // Бере окремий рядок підключення або підставляє назву тестової бази в рядок API.
         private static string GetTestConnectionString()
         {
             var configuration = new ConfigurationBuilder()
@@ -192,6 +205,7 @@ public sealed class TicketSearchSqlServerTests
             return builder.ConnectionString;
         }
 
+        // Перевіряє назву цільової бази перед операціями підготовки та очищення.
         private static void EnsureTestDatabaseOnly(string connectionString)
         {
             var databaseName = new SqlConnectionStringBuilder(connectionString).InitialCatalog;
@@ -207,6 +221,7 @@ public sealed class TicketSearchSqlServerTests
             }
         }
 
+        // Створює тестову базу з collation бази API або перевіряє збіг у наявній базі.
         private static async Task EnsureTestDatabaseCollationAsync(string testConnectionString)
         {
             EnsureTestDatabaseOnly(testConnectionString);
@@ -238,6 +253,7 @@ public sealed class TicketSearchSqlServerTests
             }
         }
 
+        // Отримує правила порівняння тексту через параметризований SQL-запит.
         private static async Task<string?> GetDatabaseCollationAsync(SqlConnection connection, string databaseName)
         {
             await using var command = connection.CreateCommand();
@@ -247,6 +263,7 @@ public sealed class TicketSearchSqlServerTests
             return collation is string value ? value : null;
         }
 
+        // Видаляє спочатку залежні коментарі, потім заявки. Початкові категорії й користувачі залишаються для тестів.
         private static async Task ClearTestDataAsync(SupportDbContext context, string connectionString)
         {
             EnsureTestDatabaseOnly(connectionString);

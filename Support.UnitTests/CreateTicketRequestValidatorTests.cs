@@ -6,8 +6,10 @@ using Support.Api.Services;
 
 namespace Support.UnitTests;
 
+// Перевіряє нормалізацію даних заявки, обмеження полів і відмову від збереження при помилках.
 public sealed class CreateTicketRequestValidatorTests
 {
+    // Граничні довжини 150 і 4000 символів мають пройти перевірку.
     [Fact]
     public async Task ValidateAsync_AcceptsMaximumLengths()
     {
@@ -26,6 +28,7 @@ public sealed class CreateTicketRequestValidatorTests
         Assert.Equal(new string('d', 4000), result.NormalizedRequest.Description);
     }
 
+    // Один символ після обрізання пробілів — мінімальне допустиме значення.
     [Fact]
     public async Task ValidateAsync_AcceptsOneCharacterAfterTrimming()
     {
@@ -40,6 +43,7 @@ public sealed class CreateTicketRequestValidatorTests
         Assert.Equal("y", result.NormalizedRequest.Description);
     }
 
+    // Сервіс отримує заголовок та опис без пробілів по краях.
     [Fact]
     public async Task ValidateAsync_TrimsTitleAndDescription()
     {
@@ -54,6 +58,7 @@ public sealed class CreateTicketRequestValidatorTests
         Assert.Equal("description", result.NormalizedRequest.Description);
     }
 
+    // Null, порожній і пробільний заголовки дають помилку поля Title.
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -70,6 +75,7 @@ public sealed class CreateTicketRequestValidatorTests
         Assert.Contains(nameof(CreateTicketRequest.Title), result.Errors.Keys);
     }
 
+    // Заголовок понад 150 символів дає помилку поля Title.
     [Fact]
     public async Task ValidateAsync_RejectsTitleLongerThan150Characters()
     {
@@ -83,6 +89,7 @@ public sealed class CreateTicketRequestValidatorTests
         Assert.Contains(nameof(CreateTicketRequest.Title), result.Errors.Keys);
     }
 
+    // Null, порожній і пробільний описи дають помилку поля Description.
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -99,6 +106,7 @@ public sealed class CreateTicketRequestValidatorTests
         Assert.Contains(nameof(CreateTicketRequest.Description), result.Errors.Keys);
     }
 
+    // Опис понад 4000 символів дає помилку поля Description.
     [Fact]
     public async Task ValidateAsync_RejectsDescriptionLongerThan4000Characters()
     {
@@ -112,6 +120,7 @@ public sealed class CreateTicketRequestValidatorTests
         Assert.Contains(nameof(CreateTicketRequest.Description), result.Errors.Keys);
     }
 
+    // Невідома категорія й невідомий пріоритет мають дати дві окремі помилки.
     [Fact]
     public async Task ValidateAsync_RejectsUnknownCategoryAndPriority()
     {
@@ -128,6 +137,7 @@ public sealed class CreateTicketRequestValidatorTests
             Assert.False(string.IsNullOrWhiteSpace(message)));
     }
 
+    // Запит із помилками не створює запису в базі.
     [Fact]
     public async Task ValidateAsync_DoesNotAddTicketWhenRequestIsInvalid()
     {
@@ -140,6 +150,7 @@ public sealed class CreateTicketRequestValidatorTests
         Assert.Empty(await context.Tickets.ToListAsync());
     }
 
+    // Базовий валідний запит для тестів, які змінюють одне або декілька полів.
     private static CreateTicketRequest ValidRequest() => new()
     {
         Title = "Title",
@@ -148,6 +159,7 @@ public sealed class CreateTicketRequestValidatorTests
         Priority = Priority.Medium
     };
 
+    // Готує ізольований контекст InMemory із категорією для валідних запитів.
     private static async Task<SupportDbContext> CreateContextWithCategoryAsync()
     {
         var options = new DbContextOptionsBuilder<SupportDbContext>()

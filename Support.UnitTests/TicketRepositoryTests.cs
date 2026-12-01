@@ -5,8 +5,10 @@ using Support.Api.Models;
 
 namespace Support.UnitTests;
 
+// Перевіряє збереження, пошук, прострочення та статистику репозиторію EF Core.
 public sealed class TicketRepositoryTests
 {
+    // Простроченими є лише активні заявки з минулим терміном. Порядок визначають термін і ID.
     [Fact]
     public async Task GetOverdueAsync_FiltersAndOrdersActiveOverdueTickets()
     {
@@ -43,6 +45,7 @@ public sealed class TicketRepositoryTests
         });
     }
 
+    // За відсутності прострочених заявок репозиторій повертає порожній список.
     [Fact]
     public async Task GetOverdueAsync_NoMatches_ReturnsEmptyList()
     {
@@ -57,6 +60,7 @@ public sealed class TicketRepositoryTests
         Assert.Empty(tickets);
     }
 
+    // Повторне читання з нового контексту підтверджує, що додавання записує заявку.
     [Fact]
     public async Task AddAsync_TicketCanBeReadFromANewContext()
     {
@@ -91,6 +95,7 @@ public sealed class TicketRepositoryTests
         Assert.Equal(ticket.CategoryId, savedTicket.CategoryId);
     }
 
+    // Результати пошуку відповідають фільтрам і мають сталий порядок при збігу дат.
     [Fact]
     public async Task SearchAsync_FiltersAndSortsDeterministically()
     {
@@ -162,6 +167,7 @@ public sealed class TicketRepositoryTests
         Assert.Empty(noMatches);
     }
 
+    // За відсутності заявок усі категорії повертаються з нульовим лічильником у порядку ID.
     [Fact]
     public async Task GetCategoryStatisticsAsync_NoTickets_ReturnsEveryCategoryWithZeroCountInIdOrder()
     {
@@ -178,6 +184,7 @@ public sealed class TicketRepositoryTests
         Assert.All(statistics, category => Assert.Equal(0, category.TicketCount));
     }
 
+    // Підрахунок у кожній категорії враховує всі статуси.
     [Fact]
     public async Task GetCategoryStatisticsAsync_CountsEveryStatusPerCategory()
     {
@@ -211,6 +218,7 @@ public sealed class TicketRepositoryTests
         Assert.Equal(5, await context.Tickets.CountAsync());
     }
 
+    // Готує заявку із заданими статусом і категорією для статистики.
     private static Ticket CreateTicket(Status status, int categoryId) => new()
     {
         Id = Guid.NewGuid(),
@@ -222,6 +230,7 @@ public sealed class TicketRepositoryTests
         CreatedAt = DateTimeOffset.UtcNow
     };
 
+    // Готує заявку з явними ID і терміном для перевірки прострочення та сортування.
     private static Ticket CreateTicket(Guid id, Status status, DateTimeOffset? dueAt) => new()
     {
         Id = id,

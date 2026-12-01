@@ -6,9 +6,11 @@
 
 namespace Support.Api.Migrations
 {
+    // Заповнює таблицю категорій початковими записами.
     /// <inheritdoc />
     public partial class SeedInitialCategories : Migration
     {
+        // Додає п’ять базових категорій із фіксованими ID.
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -25,6 +27,7 @@ namespace Support.Api.Migrations
                 });
         }
 
+        // Видаляє початкові категорії за ID, призначеними цією міграцією.
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {

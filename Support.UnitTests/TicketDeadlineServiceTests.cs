@@ -5,10 +5,13 @@ using Support.Api.Services;
 
 namespace Support.UnitTests;
 
+// Перевіряє валідацію, заміну і збереження терміну виконання.
 public sealed class TicketDeadlineServiceTests
 {
+    // Спільна часова межа для сценаріїв з минулим, поточним і майбутнім термінами.
     private static readonly DateTimeOffset Now = new(2026, 11, 21, 12, 0, 0, TimeSpan.Zero);
 
+    // Майбутній термін зберігається та повертається в UTC.
     [Theory]
     [InlineData("2026-11-21T12:01Z")]
     [InlineData("2026-11-21T12:01:00Z")]
@@ -29,6 +32,7 @@ public sealed class TicketDeadlineServiceTests
         Assert.Equal(1, repository.SaveChangesCalls);
     }
 
+    // Минулий або поточний термін дає помилку поля DueAt.
     [Theory]
     [InlineData("2026-11-21T12:00:00Z")]
     [InlineData("2026-11-21T13:00:00+01:00")]
@@ -38,6 +42,7 @@ public sealed class TicketDeadlineServiceTests
         await AssertInvalidDueAtAsync(dueAt);
     }
 
+    // Відсутня дата або дата без допустимого формату не зберігається.
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -49,6 +54,7 @@ public sealed class TicketDeadlineServiceTests
         await AssertInvalidDueAtAsync(dueAt);
     }
 
+    // Різні допустимі представлення одного моменту дають однакове значення UTC.
     [Theory]
     [InlineData("2026-11-21T15:30:00+03:00")]
     [InlineData("2026-11-21T07:30:00-05:00")]
@@ -64,6 +70,7 @@ public sealed class TicketDeadlineServiceTests
         Assert.Equal(new DateTimeOffset(2026, 11, 21, 12, 30, 0, TimeSpan.Zero), result.Ticket!.DueAt);
     }
 
+    // Resolved і Closed блокують зміну наявного терміну.
     [Theory]
     [InlineData(Status.Resolved)]
     [InlineData(Status.Closed)]
@@ -87,6 +94,7 @@ public sealed class TicketDeadlineServiceTests
         Assert.Equal(0, repository.SaveChangesCalls);
     }
 
+    // Відсутня заявка дає TicketNotFound без спроби збереження.
     [Fact]
     public async Task UpdateAsync_UnknownTicket_ReturnsNotFoundWithoutSaving()
     {
@@ -102,6 +110,7 @@ public sealed class TicketDeadlineServiceTests
         Assert.Equal(0, repository.SaveChangesCalls);
     }
 
+    // Термін, що дорівнює поточному часу, відхиляється зі збереженням попередньої дати.
     [Fact]
     public async Task UpdateAsync_DueAtEqualToNow_RejectsAndKeepsPreviousDeadline()
     {
@@ -123,6 +132,7 @@ public sealed class TicketDeadlineServiceTests
         Assert.True(TicketOverdueRules.IsOverdue(ticket, Now));
     }
 
+    // Новий майбутній термін замінює прострочений і скидає ознаку прострочення у відповіді.
     [Fact]
     public async Task UpdateAsync_RepeatedDeadline_StoresReplacementAndClearsOverdue()
     {
@@ -147,6 +157,7 @@ public sealed class TicketDeadlineServiceTests
         Assert.Equal(2, repository.SaveChangesCalls);
     }
 
+    // Атрибут валідації DTO вимагає наявності DueAt.
     [Fact]
     public async Task UpdateAsync_RequiresDueAtField()
     {
@@ -158,6 +169,7 @@ public sealed class TicketDeadlineServiceTests
         await AssertInvalidDueAtAsync(null);
     }
 
+    // Спільна перевірка помилки DueAt і відсутності запису змін.
     private static async Task AssertInvalidDueAtAsync(string? dueAt)
     {
         var ticket = CreateTicket();
@@ -177,6 +189,7 @@ public sealed class TicketDeadlineServiceTests
         Assert.Equal(1, repository.GetForAssignmentCalls);
     }
 
+    // Створює активну заявку для сценаріїв зміни терміну.
     private static Ticket CreateTicket() => new()
     {
         Id = Guid.NewGuid(),
@@ -188,49 +201,60 @@ public sealed class TicketDeadlineServiceTests
         CreatedAt = Now.AddDays(-1)
     };
 
+    // Фіксує момент, від якого сервіс перевіряє термін.
     private sealed class FixedClock(DateTimeOffset utcNow) : IClock
     {
         public DateTimeOffset UtcNow { get; } = utcNow;
     }
 
+    // Повертає задану заявку та фіксує кількість читань і збережень.
     private sealed class FakeTicketRepository(Ticket? ticket) : ITicketRepository
     {
         public int GetForAssignmentCalls { get; private set; }
 
         public int SaveChangesCalls { get; private set; }
 
+        // Імітує додавання заявки без запису в базу.
         public Task AddAsync(Ticket addedTicket, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        // Повертає підготовлену заявку, якщо її ID збігається.
         public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(ticket?.Id == id ? ticket : null);
 
+        // Рахує читання для зміни терміну й повертає заявку, якщо її ID збігається.
         public Task<Ticket?> GetForAssignmentAsync(Guid id, CancellationToken cancellationToken = default)
         {
             GetForAssignmentCalls++;
             return Task.FromResult<Ticket?>(ticket?.Id == id ? ticket : null);
         }
 
+        // Повертає порожню вибірку, оскільки ці тести не використовують пошук.
         public Task<IReadOnlyList<Ticket>> SearchAsync(
             TicketSearchRequest search,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<Ticket>>([]);
 
+        // Повертає порожній список статистики.
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<CategoryStatisticsResponse>>([]);
 
+        // Імітує відсутність користувача.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(null);
 
+        // Імітує додавання коментаря без запису в базу.
         public Task AddCommentAsync(TicketComment comment, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        // Повертає порожній список коментарів.
         public Task<IReadOnlyList<TicketComment>> GetCommentsByTicketIdAsync(
             Guid ticketId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<TicketComment>>([]);
 
+        // Рахує спроби збереження терміну, щоб тест міг їх перевірити.
         public Task SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             SaveChangesCalls++;

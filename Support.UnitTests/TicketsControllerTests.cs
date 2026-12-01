@@ -11,8 +11,10 @@ using Support.Api.Services;
 
 namespace Support.UnitTests;
 
+// Перевіряє маршрути, HTTP-коди, тіло відповіді та передачу параметрів сервісам.
 public sealed class TicketsControllerTests
 {
+    // Перевіряє базовий маршрут api/tickets та HTTP-атрибути його дій.
     [Fact]
     public void Create_HasPostRouteAtApiTickets()
     {
@@ -45,6 +47,7 @@ public sealed class TicketsControllerTests
         Assert.Equal("{id:guid}/comments", getCommentsMethod.GetCustomAttribute<HttpGetAttribute>()?.Template);
     }
 
+    // Успішне створення дає 201, тіло заявки та Location із її ID.
     [Fact]
     public async Task Create_ValidRequest_Returns201WithTicketAndLocation()
     {
@@ -59,12 +62,14 @@ public sealed class TicketsControllerTests
 
         var actionResult = await controller.Create(ValidRequest(), CancellationToken.None);
 
+        // Виклик методу напряму дає об’єкт результату MVC. У ньому перевіряємо код 201, Location і тіло відповіді.
         var created = Assert.IsType<CreatedResult>(actionResult);
         Assert.Equal(StatusCodes.Status201Created, created.StatusCode);
         Assert.Equal($"/api/tickets/{ticket.Id}", created.Location);
         Assert.Same(ticket, created.Value);
     }
 
+    // Невалідний запит дає 400 зі словником помилок полів.
     [Fact]
     public async Task Create_InvalidRequest_Returns400WithFieldErrors()
     {
@@ -87,6 +92,7 @@ public sealed class TicketsControllerTests
         Assert.Same(errors, badRequest.Value);
     }
 
+    // Помилка запису дає безпечну HTTP-відповідь без деталей винятку.
     [Fact]
     public async Task Create_StorageFailure_ReturnsSafeNon201Response()
     {
@@ -107,6 +113,7 @@ public sealed class TicketsControllerTests
         Assert.DoesNotContain(privateDatabaseDetails, JsonSerializer.Serialize(error.Value));
     }
 
+    // Відома заявка повертається в HTTP 200 у формі TicketResponse.
     [Fact]
     public async Task GetById_ExistingTicket_Returns200WithTicketResponse()
     {
@@ -135,6 +142,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(ticket, response);
     }
 
+    // Відсутність прострочених заявок дає 200 з порожнім масивом.
     [Fact]
     public async Task GetOverdue_NoMatches_Returns200WithEmptyList()
     {
@@ -152,6 +160,7 @@ public sealed class TicketsControllerTests
         Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<TicketResponse>>(ok.Value));
     }
 
+    // У відповіді для простроченої заявки є збережений термін та ознака IsOverdue.
     [Fact]
     public async Task GetOverdue_Matches_ReturnsMappedResponses()
     {
@@ -183,6 +192,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(overdue.DueAt, response.DueAt);
     }
 
+    // Відсутня заявка за переданим ID дає 404.
     [Fact]
     public async Task GetById_MissingTicket_Returns404()
     {
@@ -199,6 +209,7 @@ public sealed class TicketsControllerTests
         Assert.IsType<NotFoundResult>(result.Result);
     }
 
+    // Контролер передає нормалізовані фільтри й повертає заявки, отримані від репозиторію.
     [Fact]
     public async Task Search_ValidFilters_PassesFiltersToStorageAndReturnsExpectedIds()
     {
@@ -252,6 +263,7 @@ public sealed class TicketsControllerTests
         Assert.Equal("TDD", receivedRequest?.Search);
     }
 
+    // Некоректне сортування завершує запит із 400 до звернення в репозиторій.
     [Fact]
     public async Task Search_InvalidSortDirection_Returns400WithoutReadingStorage()
     {
@@ -288,6 +300,7 @@ public sealed class TicketsControllerTests
         Assert.False(repositoryCalled);
     }
 
+    // Успішне призначення дає 200 із заявкою та новим відповідальним.
     [Fact]
     public async Task Assign_ValidRequest_Returns200WithUpdatedTicket()
     {
@@ -308,6 +321,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(response, ok.Value);
     }
 
+    // Успішна зміна терміну дає 200 із відповіддю сервісу.
     [Fact]
     public async Task UpdateDeadline_ValidRequest_Returns200WithUpdatedTicket()
     {
@@ -333,6 +347,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(response, ok.Value);
     }
 
+    // Помилки дати, відсутньої заявки й статусу перетворюються на відповідні HTTP-коди.
     [Theory]
     [InlineData(TicketDeadlineError.InvalidDueAt, StatusCodes.Status400BadRequest)]
     [InlineData(TicketDeadlineError.TicketNotFound, StatusCodes.Status404NotFound)]
@@ -374,6 +389,7 @@ public sealed class TicketsControllerTests
         }
     }
 
+    // Помилка запису терміну приховує внутрішні подробиці бази даних.
     [Fact]
     public async Task UpdateDeadline_StorageFailure_ReturnsSafeNon200Response()
     {
@@ -395,6 +411,7 @@ public sealed class TicketsControllerTests
         Assert.DoesNotContain(privateDatabaseDetails, JsonSerializer.Serialize(error.Value));
     }
 
+    // Створений коментар дає 201 із тілом коментаря та URL колекції.
     [Fact]
     public async Task CreateComment_ValidRequest_Returns201WithCommentAndLocation()
     {
@@ -417,6 +434,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(comment, created.Value);
     }
 
+    // Контролер перетворює відмови сервісу коментарів на 400, 404 або 409.
     [Theory]
     [InlineData(TicketCommentError.InvalidText, StatusCodes.Status400BadRequest)]
     [InlineData(TicketCommentError.TicketNotFound, StatusCodes.Status404NotFound)]
@@ -449,6 +467,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(expectedStatus, status);
     }
 
+    // Заявка без коментарів дає 200 з порожнім масивом.
     [Fact]
     public async Task GetComments_NoComments_Returns200WithEmptyList()
     {
@@ -467,6 +486,7 @@ public sealed class TicketsControllerTests
         Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<TicketCommentResponse>>(ok.Value));
     }
 
+    // Помилки призначення дають відповідні 400, 404 або 409.
     [Theory]
     [InlineData(TicketAssignmentError.TicketNotFound, StatusCodes.Status404NotFound)]
     [InlineData(TicketAssignmentError.InvalidAssignee, StatusCodes.Status400BadRequest)]
@@ -495,6 +515,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(expectedStatus, status);
     }
 
+    // Успішний перехід дає 200 із новим статусом заявки.
     [Fact]
     public async Task ChangeStatus_ValidRequest_Returns200WithUpdatedTicket()
     {
@@ -518,6 +539,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(response, ok.Value);
     }
 
+    // Контролер відображає помилки переходу на 400, 404 або 409.
     [Theory]
     [InlineData(TicketStatusError.InvalidStatus, StatusCodes.Status400BadRequest)]
     [InlineData(TicketStatusError.TicketNotFound, StatusCodes.Status404NotFound)]
@@ -550,6 +572,7 @@ public sealed class TicketsControllerTests
         Assert.Equal(expectedStatus, status);
     }
 
+    // Створює стандартний запит для тестів контролера.
     private static CreateTicketRequest ValidRequest() => new()
     {
         Title = "Printer issue",
@@ -558,6 +581,7 @@ public sealed class TicketsControllerTests
         Priority = Priority.High
     };
 
+    // Готує типову відповідь, яку повертають підміни сервісів.
     private static TicketResponse CreateResponse() => new(
         Guid.NewGuid(),
         "Printer issue",
@@ -571,96 +595,121 @@ public sealed class TicketsControllerTests
         null,
         false);
 
+    // Формує порожній набір помилок для успішних або загальних результатів.
     private static IReadOnlyDictionary<string, string[]> EmptyErrors() =>
         new Dictionary<string, string[]>();
 
+    // Підміна статусів для сценаріїв, у яких змінювати статус не потрібно.
     private static StubTicketStatusService UnusedStatusService() =>
         new((_, _) => throw new InvalidOperationException());
 
+    // Підміна коментарів для сценаріїв, які перевіряють інший маршрут.
     private static StubTicketCommentService UnusedCommentService() =>
         new((_, _) => throw new InvalidOperationException());
 
+    // Підміна термінів для сценаріїв, які перевіряють інший маршрут.
     private static StubTicketDeadlineService UnusedDeadlineService() =>
         new((_, _) => throw new InvalidOperationException());
 
+    // Делегує створення функції, заданій конкретним тестом.
     private sealed class StubTicketCreationService(
         Func<CreateTicketRequest, Task<CreateTicketResult>> createAsync) : ITicketCreationService
     {
+        // Передає запит на створення заявки у функцію, задану тестом.
         public Task<CreateTicketResult> CreateAsync(
             CreateTicketRequest request,
             CancellationToken cancellationToken = default) => createAsync(request);
     }
 
+    // Подає підготовлені заявки, результати пошуку й коментарі без бази даних.
     private sealed class StubTicketRepository(
         Func<Guid, Task<Ticket?>>? getByIdAsync = null,
         Func<TicketSearchRequest, Task<IReadOnlyList<Ticket>>>? searchAsync = null,
         Func<DateTimeOffset, Task<IReadOnlyList<Ticket>>>? getOverdueAsync = null) : ITicketRepository
     {
+        // Імітує додавання заявки без запису в базу.
         public Task AddAsync(Ticket ticket, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        // Викликає задану тестом функцію читання або повертає null.
         public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             getByIdAsync?.Invoke(id) ?? Task.FromResult<Ticket?>(null);
 
+        // Імітує відсутність заявки для призначення.
         public Task<Ticket?> GetForAssignmentAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(null);
 
+        // Викликає задану тестом функцію пошуку або повертає порожню вибірку.
         public Task<IReadOnlyList<Ticket>> SearchAsync(
             TicketSearchRequest search,
             CancellationToken cancellationToken = default) =>
             searchAsync?.Invoke(search) ?? Task.FromResult<IReadOnlyList<Ticket>>([]);
 
+        // Викидає виняток, якщо тест несподівано запитує статистику.
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
+        // Передає час заданій тестом функції або повертає порожній список.
         public Task<IReadOnlyList<Ticket>> GetOverdueAsync(
             DateTimeOffset now,
             CancellationToken cancellationToken = default) =>
             getOverdueAsync?.Invoke(now) ?? Task.FromResult<IReadOnlyList<Ticket>>([]);
 
+        // Імітує відсутність користувача.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(null);
 
+        // Імітує додавання коментаря без запису в базу.
         public Task AddCommentAsync(TicketComment comment, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        // Повертає порожній список коментарів.
         public Task<IReadOnlyList<TicketComment>> GetCommentsByTicketIdAsync(
             Guid ticketId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<TicketComment>>([]);
 
+        // Імітує збереження змін без доступу до бази.
         public Task SaveChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
+    // Повертає заданий результат призначення для перевірки HTTP-коду.
     private sealed class StubTicketAssignmentService(
         Func<Guid, Task<TicketAssignmentResult>> assignAsync) : ITicketAssignmentService
     {
+        // Передає ID заявки у функцію, задану тестом.
         public Task<TicketAssignmentResult> AssignAsync(
             Guid ticketId,
             AssignTicketRequest request,
             CancellationToken cancellationToken = default) => assignAsync(ticketId);
     }
 
+    // Повертає заданий результат переходу для перевірки HTTP-коду.
     private sealed class StubTicketStatusService(
         Func<Guid, ChangeTicketStatusRequest, Task<TicketStatusResult>> changeStatusAsync) : ITicketStatusService
     {
+        // Передає ID заявки й бажаний статус у функцію, задану тестом.
         public Task<TicketStatusResult> ChangeStatusAsync(
             Guid ticketId,
             ChangeTicketStatusRequest request,
             CancellationToken cancellationToken = default) => changeStatusAsync(ticketId, request);
     }
 
+    // Повертає заданий результат додавання коментаря.
     private sealed class StubTicketCommentService(
         Func<Guid, CreateCommentRequest, Task<TicketCommentResult>> createAsync) : ITicketCommentService
     {
+        // Передає ID заявки й запит на коментар у функцію, задану тестом.
         public Task<TicketCommentResult> CreateAsync(
             Guid ticketId,
             CreateCommentRequest request,
             CancellationToken cancellationToken = default) => createAsync(ticketId, request);
     }
 
+    // Повертає заданий результат оновлення терміну або передає змодельований виняток.
     private sealed class StubTicketDeadlineService(
         Func<Guid, UpdateDeadlineRequest, Task<TicketDeadlineResult>> updateAsync) : ITicketDeadlineService
     {
+        // Передає ID заявки й новий термін у функцію, задану тестом.
         public Task<TicketDeadlineResult> UpdateAsync(
             Guid ticketId,
             UpdateDeadlineRequest request,

@@ -2,6 +2,7 @@ using Support.Api.DTOs;
 
 namespace Support.Api.Services;
 
+// Результати призначення, які контролер перетворює на HTTP-коди.
 public enum TicketAssignmentError
 {
     None,
@@ -10,6 +11,7 @@ public enum TicketAssignmentError
     TicketClosed
 }
 
+// Містить оновлену заявку в разі успіху або конкретну причину відмови.
 public sealed record TicketAssignmentResult(
     TicketResponse? Ticket,
     TicketAssignmentError Error)

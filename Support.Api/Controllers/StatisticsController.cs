@@ -4,6 +4,7 @@ using Support.Api.DTOs;
 
 namespace Support.Api.Controllers;
 
+// HTTP-маршрути для зведеної статистики заявок.
 [ApiController]
 [Route("api/statistics")]
 public sealed class StatisticsController(ITicketRepository ticketRepository) : ControllerBase
@@ -20,6 +21,7 @@ public sealed class StatisticsController(ITicketRepository ticketRepository) : C
     public async Task<ActionResult<IReadOnlyList<CategoryStatisticsResponse>>> GetCategories(
         CancellationToken cancellationToken)
     {
+        // Репозиторій підраховує заявки за категоріями. Ok передає отриманий список клієнту з кодом 200.
         var statistics = await ticketRepository.GetCategoryStatisticsAsync(cancellationToken);
         return Ok(statistics);
     }

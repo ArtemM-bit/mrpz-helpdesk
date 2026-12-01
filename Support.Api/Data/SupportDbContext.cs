@@ -3,6 +3,7 @@ using Support.Api.Models;
 
 namespace Support.Api.Data;
 
+// Контекст EF Core для таблиць Helpdesk та їхніх зв’язків.
 public sealed class SupportDbContext(DbContextOptions<SupportDbContext> options) : DbContext(options)
 {
     public DbSet<Category> Categories => Set<Category>();
@@ -13,8 +14,10 @@ public sealed class SupportDbContext(DbContextOptions<SupportDbContext> options)
 
     public DbSet<TicketComment> TicketComments => Set<TicketComment>();
 
+    // Задає ключі, типи й обмеження полів, правила видалення та початкові дані.
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Початкові категорії мають сталі ID. Видалення категорії блокується, поки на неї посилається заявка.
         modelBuilder.Entity<Category>(entity =>
         {
             entity.HasKey(category => category.Id);
@@ -37,6 +40,7 @@ public sealed class SupportDbContext(DbContextOptions<SupportDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // База дозволяє заявку без відповідального. Видалення працівника очищає зовнішній ключ AssigneeId.
         modelBuilder.Entity<Ticket>(entity =>
         {
             entity.HasKey(ticket => ticket.Id);
@@ -76,6 +80,7 @@ public sealed class SupportDbContext(DbContextOptions<SupportDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // Початкові записи представляють звичайного користувача й працівника підтримки.
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasKey(user => user.Id);
@@ -93,6 +98,7 @@ public sealed class SupportDbContext(DbContextOptions<SupportDbContext> options)
                 new User { Id = 2, FullName = "Іван Петренко", IsSupportEmployee = true });
         });
 
+        // Коментар зберігає обов’язкове посилання на автора, якого не можна видалити за наявності його коментарів.
         modelBuilder.Entity<TicketComment>(entity =>
         {
             entity.HasKey(comment => comment.Id);

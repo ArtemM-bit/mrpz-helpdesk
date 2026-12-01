@@ -6,8 +6,10 @@ using Support.Api.Models;
 
 namespace Support.UnitTests;
 
+// Перевіряє текстовий пошук, фільтри, сортування та статистику на базі InMemory.
 public sealed class TicketSearchTests
 {
+    // Пошук знаходить збіг у заголовку або описі незалежно від регістру й пробілів по краях запиту.
     [Fact]
     public async Task SearchAsync_SearchesTitleAndDescriptionIgnoringCaseAndWhitespace()
     {
@@ -31,6 +33,7 @@ public sealed class TicketSearchTests
         Assert.Empty(noMatches);
     }
 
+    // Верхній і нижній регістри українських літер дають однакові результати.
     [Fact]
     public async Task SearchAsync_MatchesUkrainianCasePairs()
     {
@@ -63,6 +66,7 @@ public sealed class TicketSearchTests
         }
     }
 
+    // Статус, пріоритет і категорія діють окремо, а разом залишають лише їхній перетин.
     [Fact]
     public async Task SearchAsync_AppliesEachFilterIndividuallyAndCombinesAllThree()
     {
@@ -90,6 +94,7 @@ public sealed class TicketSearchTests
         Assert.Equal([matching.Id], combined.Select(ticket => ticket.Id));
     }
 
+    // Фільтр залишає лише заявки, призначені вказаному користувачу.
     [Fact]
     public async Task SearchAsync_FiltersByAssigneeId()
     {
@@ -107,6 +112,7 @@ public sealed class TicketSearchTests
         Assert.Equal([assignedToTwo.Id], results.Select(ticket => ticket.Id));
     }
 
+    // Збіг українського тексту без урахування регістру поєднується з усіма іншими фільтрами.
     [Fact]
     public async Task SearchAsync_UsesUkrainianCaseInsensitiveTextWithAllFilters()
     {
@@ -136,6 +142,7 @@ public sealed class TicketSearchTests
         Assert.Equal([matching.Id], upperCaseSearch.Select(ticket => ticket.Id));
     }
 
+    // Символи %, _ і квадратні дужки шукаються буквально, а невідомі ID дають порожню вибірку.
     [Fact]
     public async Task SearchAsync_LikeSpecialCharactersAreLiteralAndUnknownIdsReturnNoResults()
     {
@@ -167,6 +174,7 @@ public sealed class TicketSearchTests
         Assert.Empty(unknownAssignee);
     }
 
+    // Валідація фільтрів вимагає додатних ID, відомих значень enum та допустимого напрямку.
     [Fact]
     public void TicketSearchRequest_ValidatesPositiveIdsDefinedEnumsAndSortDirection()
     {
@@ -198,6 +206,7 @@ public sealed class TicketSearchTests
         Assert.True(Validate(new TicketSearchRequest(CategoryId: 1, AssigneeId: 2)));
     }
 
+    // Напрямок змінює сортування за датою. За однакової дати заявки впорядковуються за ID.
     [Fact]
     public async Task SearchAsync_SortsBothDirectionsAndBreaksDateTiesById()
     {
@@ -217,6 +226,7 @@ public sealed class TicketSearchTests
         Assert.Equal([newer.Id, lowId.Id, highId.Id], descending.Select(ticket => ticket.Id));
     }
 
+    // Категорії без заявок залишаються у відповіді поруч із категоріями, що мають заявки.
     [Fact]
     public async Task GetCategoryStatisticsAsync_ReturnsCountsForPopulatedAndEmptyCategories()
     {
@@ -235,6 +245,7 @@ public sealed class TicketSearchTests
         Assert.Equal(3, statistics.Sum(category => category.TicketCount));
     }
 
+    // Запускає перевірку DTO через DataAnnotations.
     private static bool Validate(TicketSearchRequest request)
     {
         var validationResults = new List<ValidationResult>();
@@ -245,6 +256,7 @@ public sealed class TicketSearchTests
             validateAllProperties: true);
     }
 
+    // Готує ізольовану базу InMemory для кожного тесту.
     private static async Task<SupportDbContext> CreateContextAsync()
     {
         var options = new DbContextOptionsBuilder<SupportDbContext>()
@@ -255,6 +267,7 @@ public sealed class TicketSearchTests
         return context;
     }
 
+    // Збирає заявку з явно заданими полями для фільтрації та сортування.
     private static Ticket CreateTicket(
         string title,
         string description,
@@ -273,5 +286,6 @@ public sealed class TicketSearchTests
         CreatedAt = createdAt ?? DateTimeOffset.UnixEpoch
     };
 
+    // Перетворює число на сталий UUID для передбачуваного порядку результатів.
     private static Guid Id(int value) => Guid.Parse($"00000000-0000-0000-0000-{value:D12}");
 }

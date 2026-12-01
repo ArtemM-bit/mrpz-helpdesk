@@ -5,9 +5,11 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Support.Api.Migrations
 {
+    // Створює початкову схему з таблицями категорій і заявок.
     /// <inheritdoc />
     public partial class CreateTicketAndCategory : Migration
     {
+        // Створює таблиці категорій і заявок та додає зовнішній ключ з індексом.
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -53,6 +55,7 @@ namespace Support.Api.Migrations
                 column: "CategoryId");
         }
 
+        // Видаляє спочатку залежну таблицю заявок, потім таблицю категорій.
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {

@@ -6,10 +6,13 @@ using Support.Api.Services;
 
 namespace Support.UnitTests;
 
+// Перевіряє правила додавання коментарів і порядок їх читання.
 public sealed class TicketCommentServiceTests
 {
+    // Фіксує час для перевірки серверної дати створення.
     private static readonly DateTimeOffset CreatedAt = new(2026, 12, 1, 10, 15, 0, TimeSpan.Zero);
 
+    // Після повторного читання коментар містить очищений текст, поточного автора і серверний час.
     [Fact]
     public async Task CreateAsync_ValidRequest_PersistsTrimmedTextAuthorAndTime()
     {
@@ -49,6 +52,7 @@ public sealed class TicketCommentServiceTests
         Assert.Equal(result.Comment.CreatedAt, savedComment.CreatedAt);
     }
 
+    // Текст із 2000 символів після Trim уміщується в допустиму межу.
     [Fact]
     public async Task CreateAsync_MaximumTrimmedLength_IsAccepted()
     {
@@ -63,6 +67,7 @@ public sealed class TicketCommentServiceTests
         Assert.Equal(1, repository.SaveCount);
     }
 
+    // Коментар з одним символом має зберегтися.
     [Fact]
     public async Task CreateAsync_OneCharacter_IsAccepted()
     {
@@ -77,6 +82,7 @@ public sealed class TicketCommentServiceTests
         Assert.Equal(1, repository.SaveCount);
     }
 
+    // Порожній або задовгий після Trim текст не зберігається.
     [Theory]
     [MemberData(nameof(InvalidTexts))]
     public async Task CreateAsync_InvalidText_DoesNotSave(string text)
@@ -92,6 +98,7 @@ public sealed class TicketCommentServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Набір негативних випадків для перевірки порожнього та надто довгого тексту.
     public static IEnumerable<object[]> InvalidTexts =>
     [
         [" \t\r\n "],
@@ -99,6 +106,7 @@ public sealed class TicketCommentServiceTests
         [null!]
     ];
 
+    // Коментар до невідомої заявки не створюється.
     [Fact]
     public async Task CreateAsync_MissingTicket_ReturnsNotFoundWithoutSaving()
     {
@@ -111,6 +119,7 @@ public sealed class TicketCommentServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Некоректний ID або ID неіснуючого користувача дає AuthorNotFound.
     [Theory]
     [InlineData("not-a-user-id")]
     [InlineData("999")]
@@ -126,6 +135,7 @@ public sealed class TicketCommentServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Закрита заявка відхиляє новий коментар.
     [Fact]
     public async Task CreateAsync_ClosedTicket_ReturnsConflictWithoutSaving()
     {
@@ -139,6 +149,7 @@ public sealed class TicketCommentServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Репозиторій обмежує вибірку поточною заявкою й сортує за датою та ID.
     [Fact]
     public async Task GetCommentsByTicketIdAsync_FiltersAndOrdersComments()
     {
@@ -172,11 +183,13 @@ public sealed class TicketCommentServiceTests
         Assert.Empty(await new TicketRepository(readContext).GetCommentsByTicketIdAsync(Guid.NewGuid()));
     }
 
+    // Виділяє окрему базу InMemory для кожного сценарію збереження.
     private static DbContextOptions<SupportDbContext> CreateOptions() =>
         new DbContextOptionsBuilder<SupportDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
 
+    // Готує заявку для перевірки дозволеного або забороненого статусу.
     private static Ticket CreateTicket(Status status = Status.New) => new()
     {
         Id = Guid.NewGuid(),
@@ -188,6 +201,7 @@ public sealed class TicketCommentServiceTests
         CreatedAt = CreatedAt
     };
 
+    // Створює коментар із явними ID та датою для перевірки сортування.
     private static TicketComment CreateComment(Guid id, Guid ticketId, DateTimeOffset createdAt) => new()
     {
         Id = id,
@@ -197,14 +211,17 @@ public sealed class TicketCommentServiceTests
         CreatedAt = createdAt
     };
 
+    // Підключає тестовий репозиторій, користувача й годинник до реального сервісу.
     private static TicketCommentService CreateService(FakeTicketRepository repository, string? userId) =>
         new(repository, new FakeCurrentUserContext(userId), new FixedClock(CreatedAt));
 
+    // Повертає наперед заданий серверний час.
     private sealed class FixedClock(DateTimeOffset utcNow) : IClock
     {
         public DateTimeOffset UtcNow { get; } = utcNow;
     }
 
+    // Передає сервісу заданий тестом ідентифікатор автора.
     private sealed class FakeCurrentUserContext(string? userId) : ICurrentUserContext
     {
         public bool IsAuthenticated => userId is not null;
@@ -212,39 +229,49 @@ public sealed class TicketCommentServiceTests
         public string? UserId { get; } = userId;
     }
 
+    // Повертає задані сутності й рахує додані коментарі без доступу до БД.
     private sealed class FakeTicketRepository(Ticket ticket, User? user) : ITicketRepository
     {
         public int SaveCount { get; private set; }
 
+        // Імітує додавання заявки без запису в базу.
         public Task AddAsync(Ticket value, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        // Повертає підготовлену заявку, якщо її ID збігається.
         public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(ticket.Id == id ? ticket : null);
 
+        // Повертає підготовлену заявку за ID для перевірки змін.
         public Task<Ticket?> GetForAssignmentAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(ticket.Id == id ? ticket : null);
 
+        // Повертає порожню вибірку, оскільки ці тести не використовують пошук.
         public Task<IReadOnlyList<Ticket>> SearchAsync(
             TicketSearchRequest search,
             CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Ticket>>([]);
 
+        // Викидає виняток, якщо тест несподівано запитує статистику.
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
+        // Повертає підготовленого автора, якщо його ID збігається.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(user?.Id == id ? user : null);
 
+        // Рахує додавання коментарів, щоб тест перевірив виклик збереження.
         public Task AddCommentAsync(TicketComment comment, CancellationToken cancellationToken = default)
         {
             SaveCount++;
             return Task.CompletedTask;
         }
 
+        // Повертає порожній список коментарів.
         public Task<IReadOnlyList<TicketComment>> GetCommentsByTicketIdAsync(
             Guid ticketId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<TicketComment>>([]);
 
+        // Імітує збереження змін без доступу до бази.
         public Task SaveChangesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 }

@@ -6,10 +6,13 @@ using Support.Api.Services;
 
 namespace Support.UnitTests;
 
+// Перевіряє життєвий цикл заявки та збереження часу вирішення.
 public sealed class TicketStatusServiceTests
 {
+    // Фіксує час, який сервіс має записати під час переходу в Resolved.
     private static readonly DateTimeOffset ResolvedAt = new(2026, 11, 20, 12, 30, 0, TimeSpan.Zero);
 
+    // Послідовні переходи зберігаються, а закриття залишає дату вирішення.
     [Fact]
     public async Task ChangeStatusAsync_AllowedTransitions_PersistStatusAndResolvedAt()
     {
@@ -56,6 +59,7 @@ public sealed class TicketStatusServiceTests
         Assert.Equal(ResolvedAt, savedTicket.ResolvedAt);
     }
 
+    // Кожна дозволена пара статусів змінює заявку та викликає збереження.
     [Theory]
     [InlineData(Status.New, Status.InProgress)]
     [InlineData(Status.InProgress, Status.Resolved)]
@@ -79,6 +83,7 @@ public sealed class TicketStatusServiceTests
         Assert.Equal(1, repository.SaveCount);
     }
 
+    // Повтор, пропуск етапу та зворотний перехід залишають збережений стан без змін.
     [Theory]
     [InlineData(Status.New, Status.New, TicketStatusError.InvalidTransition)]
     [InlineData(Status.New, Status.Resolved, TicketStatusError.InvalidTransition)]
@@ -113,6 +118,7 @@ public sealed class TicketStatusServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Для переходу до роботи потрібен відповідальний.
     [Fact]
     public async Task ChangeStatusAsync_NewToInProgress_WithoutAssignee_DoesNotChangeOrSave()
     {
@@ -133,6 +139,7 @@ public sealed class TicketStatusServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Значення поза переліком статусів відхиляється до зміни заявки.
     [Fact]
     public async Task ChangeStatusAsync_UnknownStatus_DoesNotChangeOrSave()
     {
@@ -149,6 +156,7 @@ public sealed class TicketStatusServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Для відсутньої заявки повертається TicketNotFound без збереження.
     [Fact]
     public async Task ChangeStatusAsync_MissingTicket_ReturnsNotFoundWithoutSaving()
     {
@@ -161,6 +169,7 @@ public sealed class TicketStatusServiceTests
         Assert.Equal(0, repository.SaveCount);
     }
 
+    // Готує заявку у вказаному статусі з відповідальним або без нього.
     private static Ticket CreateTicket(Status status, int? assigneeId) => new()
     {
         Id = Guid.NewGuid(),
@@ -173,41 +182,52 @@ public sealed class TicketStatusServiceTests
         AssigneeId = assigneeId
     };
 
+    // Підміняє системний час вирішення контрольованим значенням.
     private sealed class FixedClock(DateTimeOffset utcNow) : IClock
     {
         public DateTimeOffset UtcNow { get; } = utcNow;
     }
 
+    // Повертає підготовлену заявку й рахує виклики збереження.
     private sealed class FakeTicketRepository(Ticket ticket) : ITicketRepository
     {
         public int SaveCount { get; private set; }
 
+        // Імітує додавання заявки без запису в базу.
         public Task AddAsync(Ticket value, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
+        // Повертає підготовлену заявку, якщо її ID збігається.
         public Task<Ticket?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(ticket.Id == id ? ticket : null);
 
+        // Повертає підготовлену заявку за ID для перевірки змін.
         public Task<Ticket?> GetForAssignmentAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromResult<Ticket?>(ticket.Id == id ? ticket : null);
 
+        // Повертає порожню вибірку, оскільки ці тести не використовують пошук.
         public Task<IReadOnlyList<Ticket>> SearchAsync(
             TicketSearchRequest search,
             CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<Ticket>>([]);
 
+        // Викидає виняток, якщо тест несподівано запитує статистику.
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
+        // Імітує відсутність користувача.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(null);
 
+        // Імітує додавання коментаря без запису в базу.
         public Task AddCommentAsync(TicketComment comment, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
+        // Повертає порожній список коментарів.
         public Task<IReadOnlyList<TicketComment>> GetCommentsByTicketIdAsync(
             Guid ticketId,
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<TicketComment>>([]);
 
+        // Рахує виклики збереження переходів між статусами.
         public Task SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             SaveCount++;

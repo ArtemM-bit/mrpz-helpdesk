@@ -9,7 +9,8 @@ using Support.Api.Services;
 
 namespace Support.Api.Controllers;
 
-[ApiController]
+// Приймає HTTP-запити до заявок і перетворює результати сервісів на відповіді API.
+[ApiController] // атрибут що визначає що клас є api контролером
 [Route("api/tickets")]
 public sealed class TicketsController(
     ITicketCreationService ticketCreationService,
@@ -20,23 +21,30 @@ public sealed class TicketsController(
     ITicketDeadlineService ticketDeadlineService,
     IClock? clock = null) : ControllerBase
 {
-    [HttpPost]
-    [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status201Created)]
+    // Створює нову заявку та повертає помилки за полями або 201 Created із посиланням на нову заявку.
+    [HttpPost] // атрибут, що вказує що метод Create() повинен викликатися при отриманні HTTP-запиту POST
+    [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status201Created)] // який HTTP-код може повернути
     [ProducesResponseType(typeof(Dictionary<string, string[]>), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Create(
-        [FromBody] CreateTicketRequest request,
+        [FromBody] CreateTicketRequest request, // .Net Core автоматично перетворює JSON в об'єкт классу CreateTicketRequest
         CancellationToken cancellationToken)
     {
         try
         {
+            // request містить дані з JSON. Сервіс перевіряє їх і зберігає заявку, якщо вони коректні.
+            // Якщо операція ще триває, await призупиняє цей метод без блокування потоку.
+            // cancellationToken передає сервісу й БД сигнал, якщо HTTP-запит скасовано.
+            // Після await у result типу CreateTicketResult є створена заявка або помилки за полями.
             var result = await ticketCreationService.CreateAsync(request, cancellationToken);
             if (!result.IsValid)
             {
                 return BadRequest(result.Errors);
             }
 
+            // Після перевірки IsValid сервіс гарантує наявність Ticket. Оператор ! повідомляє про це компілятору.
             var ticket = result.Ticket!;
+            // Created додає адресу заявки в заголовок Location і повертає її дані з кодом 201.
             return Created($"/api/tickets/{ticket.Id}", ticket);
         }
         catch (Exception exception) when (exception is DbUpdateException or DbException)
@@ -72,6 +80,7 @@ public sealed class TicketsController(
             validationResults,
             validateAllProperties: true))
         {
+            // Групуємо повідомлення за полями, щоб клієнт міг показати їх біля відповідних параметрів.
             var errors = validationResults
                 .SelectMany(result => result.MemberNames
                     .DefaultIfEmpty(nameof(TicketSearchRequest))
@@ -87,6 +96,7 @@ public sealed class TicketsController(
             return BadRequest(new ValidationProblemDetails(errors));
         }
 
+        // Порожній пошук вимикає текстовий фільтр, а типовий напрям сортування — від нових до старих заявок.
         var normalized = search with
         {
             Search = string.IsNullOrWhiteSpace(search.Search) ? null : search.Search.Trim(),
@@ -94,16 +104,20 @@ public sealed class TicketsController(
                 ? "desc"
                 : search.SortDirection.Trim().ToLowerInvariant()
         };
+        // Репозиторій виконує запит до БД за підготовленими фільтрами. ToResponse формує дані для клієнта.
         var tickets = await ticketRepository.SearchAsync(normalized, cancellationToken);
         return Ok(tickets.Select(ticket => ticket.ToResponse()).ToList());
     }
 
+    // Повертає активні заявки, термін виконання яких уже минув.
     [HttpGet("overdue")]
     [ProducesResponseType(typeof(IReadOnlyList<TicketResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<TicketResponse>>> GetOverdue(
         CancellationToken cancellationToken)
     {
+        // Використовуємо один момент часу і для відбору, і для ознаки IsOverdue у відповіді.
         var now = (clock?.UtcNow ?? DateTimeOffset.UtcNow).ToUniversalTime();
+        // Передаємо репозиторію UTC-момент, за яким БД відбирає прострочені заявки.
         var tickets = await ticketRepository.GetOverdueAsync(now, cancellationToken);
         var responses = tickets
             .Select(ticket => ticket.ToResponse(now))
@@ -112,6 +126,7 @@ public sealed class TicketsController(
         return Ok(responses);
     }
 
+    // Повертає заявку за UUID або 404, якщо її немає.
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -119,10 +134,12 @@ public sealed class TicketsController(
         Guid id,
         CancellationToken cancellationToken)
     {
+        // Якщо репозиторій повернув null, відповідаємо 404. Інакше перетворюємо запис на TicketResponse.
         var ticket = await ticketRepository.GetByIdAsync(id, cancellationToken);
         return ticket is null ? NotFound() : Ok(ticket.ToResponse());
     }
 
+    // Передає новий термін сервісу й повертає окремі HTTP-коди для невалідної дати, відсутньої заявки та конфлікту статусу.
     [HttpPatch("{id:guid}/deadline")]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(Dictionary<string, string[]>), StatusCodes.Status400BadRequest)]
@@ -136,6 +153,8 @@ public sealed class TicketsController(
     {
         try
         {
+            // id надходить із URL, а дата — з request. Сервіс повертає оновлену заявку або код помилки.
+            // switch перетворює цей код на HTTP-відповідь. Для невалідної дати додаємо помилки поля DueAt.
             var result = await ticketDeadlineService.UpdateAsync(id, request, cancellationToken);
             return result.Error switch
             {
@@ -153,6 +172,7 @@ public sealed class TicketsController(
         }
     }
 
+    // Призначає відповідального за заявку й відображає помилки сервісу відповідними HTTP-кодами.
     [HttpPatch("{id:guid}/assignee")]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -166,6 +186,7 @@ public sealed class TicketsController(
     {
         try
         {
+            // Сервіс отримує ID заявки й працівника з request.AssigneeId. result.Error визначає HTTP-код відповіді.
             var result = await ticketAssignmentService.AssignAsync(id, request, cancellationToken);
             return result.Error switch
             {
@@ -183,6 +204,7 @@ public sealed class TicketsController(
         }
     }
 
+    // Обробляє зміну статусу. Заборонений перехід і відсутність відповідального для початку роботи дають 409.
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -196,6 +218,7 @@ public sealed class TicketsController(
     {
         try
         {
+            // Передаємо бажаний статус у сервіс. Різні порушення правил переходу можуть дати однаковий код 409.
             var result = await ticketStatusService.ChangeStatusAsync(id, request, cancellationToken);
             return result.Error switch
             {
@@ -213,6 +236,7 @@ public sealed class TicketsController(
         }
     }
 
+    // Додає коментар від поточного користувача. Location вказує на колекцію коментарів заявки.
     [HttpPost("{id:guid}/comments")]
     [ProducesResponseType(typeof(TicketCommentResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -226,6 +250,7 @@ public sealed class TicketsController(
     {
         try
         {
+            // Передаємо ID заявки й текст. Сервіс сам визначає автора, а result.Comment містить збережений коментар.
             var result = await ticketCommentService.CreateAsync(id, request, cancellationToken);
             return result.Error switch
             {
@@ -243,12 +268,14 @@ public sealed class TicketsController(
         }
     }
 
+    // Повертає коментарі у порядку репозиторію. За відсутності записів тіло відповіді — порожній масив.
     [HttpGet("{id:guid}/comments")]
     [ProducesResponseType(typeof(IReadOnlyList<TicketCommentResponse>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<TicketCommentResponse>>> GetComments(
         Guid id,
         CancellationToken cancellationToken)
     {
+        // Отримуємо записи з БД і перетворюємо їх на DTO, які містять лише поля відповіді API.
         var comments = await ticketRepository.GetCommentsByTicketIdAsync(id, cancellationToken);
         var response = comments
             .Select(comment => new TicketCommentResponse(

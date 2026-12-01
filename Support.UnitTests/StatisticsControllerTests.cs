@@ -7,8 +7,10 @@ using Support.Api.DTOs;
 
 namespace Support.UnitTests;
 
+// Перевіряє відповідь контролера категорій разом із репозиторієм InMemory.
 public sealed class StatisticsControllerTests
 {
+    // Контролер повертає всі категорії в порядку ID, включно з категоріями без заявок.
     [Fact]
     public async Task GetCategories_ReturnsAllCategoriesInStableOrder()
     {

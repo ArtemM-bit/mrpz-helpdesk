@@ -2,8 +2,10 @@ using Support.Api.Models;
 
 namespace Support.Api.DTOs;
 
+// Перетворює запит на доменну заявку, а доменну заявку — на відповідь API.
 public static class TicketMappings
 {
+    // Створює доменну заявку із серверними UUID і часом створення та початковим статусом New.
     public static Ticket ToTicket(this CreateTicketRequest request, DateTimeOffset createdAt)
     {
         return new Ticket
@@ -19,6 +21,7 @@ public static class TicketMappings
         };
     }
 
+    // Нормалізує дати до UTC та обчислює ознаку прострочення на момент формування відповіді.
     public static TicketResponse ToResponse(this Ticket ticket, DateTimeOffset? currentTime = null)
     {
         var dueAt = ticket.DueAt?.ToUniversalTime();

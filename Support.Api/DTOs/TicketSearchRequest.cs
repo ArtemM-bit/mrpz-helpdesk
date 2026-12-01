@@ -18,6 +18,7 @@ public sealed record TicketSearchRequest(
     int? AssigneeId = null,
     string? SortDirection = "desc") : IValidatableObject
 {
+    // Повертає всі помилки переданих фільтрів та прив’язує кожну до відповідного поля.
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (CategoryId is <= 0)
@@ -48,6 +49,7 @@ public sealed record TicketSearchRequest(
                 [nameof(Status)]);
         }
 
+        // Допустимі напрямки сортування перевіряємо після обрізання пробілів і без урахування регістру.
         var sortDirection = SortDirection?.Trim();
         if (sortDirection is not null
             && !string.Equals(sortDirection, "asc", StringComparison.OrdinalIgnoreCase)

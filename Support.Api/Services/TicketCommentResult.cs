@@ -2,6 +2,7 @@ using Support.Api.DTOs;
 
 namespace Support.Api.Services;
 
+// Можливі результати спроби додати коментар.
 public enum TicketCommentError
 {
     None,
@@ -11,6 +12,7 @@ public enum TicketCommentError
     TicketClosed
 }
 
+// Містить створений коментар або причину, з якої його не збережено.
 public sealed record TicketCommentResult(
     TicketCommentResponse? Comment,
     TicketCommentError Error)

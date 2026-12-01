@@ -5,8 +5,10 @@ using Support.Api.Models;
 
 namespace Support.UnitTests;
 
+// Перевіряє контракти DTO, модель EF Core та правила прострочення.
 public sealed class TicketContractsTests
 {
+    // Запит на створення залишає системні поля під контролем сервера.
     [Fact]
     public void CreateTicketRequest_DoesNotExposeSystemFields()
     {
@@ -20,6 +22,7 @@ public sealed class TicketContractsTests
             propertyNames);
     }
 
+    // Мапер створює UUID, задає статус New і переносить серверну дату.
     [Fact]
     public void CreateTicketRequest_ToTicket_AssignsSystemFields()
     {
@@ -47,6 +50,7 @@ public sealed class TicketContractsTests
         Assert.Equal(request.Priority, ticket.Priority);
     }
 
+    // Відповідь містить усі поля заявки, нормалізовані дати та розраховану ознаку прострочення.
     [Fact]
     public void Ticket_ToResponse_MapsAllTicketFields()
     {
@@ -80,6 +84,7 @@ public sealed class TicketContractsTests
         Assert.True(response.IsOverdue);
     }
 
+    // Заявка без терміну повертається з DueAt = null та IsOverdue = false.
     [Fact]
     public void Ticket_ToResponse_MapsNullDueAtWithoutOverdue()
     {
@@ -101,6 +106,7 @@ public sealed class TicketContractsTests
         Assert.False(response.IsOverdue);
     }
 
+    // Зовнішній ключ CategoryId посилається на категорію та обмежує її видалення.
     [Fact]
     public void SupportDbContext_ConfiguresCategoryToTicketRelationship()
     {
@@ -117,6 +123,7 @@ public sealed class TicketContractsTests
         Assert.Equal(DeleteBehavior.Restrict, relationship.DeleteBehavior);
     }
 
+    // Відповідального можна не призначати, а для коментаря потрібні заявка й автор.
     [Fact]
     public void SupportDbContext_ConfiguresOptionalAssigneeAndRequiredCommentRelationships()
     {
@@ -144,6 +151,7 @@ public sealed class TicketContractsTests
         Assert.Equal(DeleteBehavior.Restrict, authorRelationship.DeleteBehavior);
     }
 
+    // Назва категорії, заголовок і опис заявки мають тип nvarchar очікуваної довжини.
     [Fact]
     public void SupportDbContext_UsesUnicodeColumnsForText()
     {
@@ -164,6 +172,7 @@ public sealed class TicketContractsTests
         Assert.Equal("nvarchar(4000)", ticketDescription.GetColumnType());
     }
 
+    // Початковий набір категорій має очікувані ID й українські назви.
     [Fact]
     public async Task SupportDbContext_SeedsExpectedCategories()
     {
@@ -183,6 +192,7 @@ public sealed class TicketContractsTests
             names);
     }
 
+    // Демонстраційні записи представляють звичайного користувача і працівника підтримки.
     [Fact]
     public async Task SupportDbContext_SeedsDemoUsers()
     {
@@ -202,6 +212,7 @@ public sealed class TicketContractsTests
         Assert.All(users, user => Assert.False(string.IsNullOrWhiteSpace(user.FullName)));
     }
 
+    // Минулий термін дає прострочення лише в активних статусах.
     [Theory]
     [InlineData(Status.New, true)]
     [InlineData(Status.InProgress, true)]
@@ -219,6 +230,7 @@ public sealed class TicketContractsTests
         Assert.Equal(expected, TicketOverdueRules.IsOverdue(ticket, now));
     }
 
+    // Без терміну заявка не може бути простроченою за жодного статусу.
     [Theory]
     [InlineData(Status.New)]
     [InlineData(Status.InProgress)]
@@ -235,6 +247,7 @@ public sealed class TicketContractsTests
         }, now));
     }
 
+    // Рівність поточному часу є граничним випадком без прострочення.
     [Theory]
     [InlineData(Status.New)]
     [InlineData(Status.InProgress)]
@@ -251,6 +264,7 @@ public sealed class TicketContractsTests
         }, now));
     }
 
+    // Майбутній термін не є простроченим за жодного статусу.
     [Theory]
     [InlineData(Status.New)]
     [InlineData(Status.InProgress)]
@@ -267,6 +281,7 @@ public sealed class TicketContractsTests
         }, now));
     }
 
+    // Активна заявка без терміну або з терміном, що дорівнює поточному часу, не є простроченою.
     [Fact]
     public void TicketOverdueRules_NullAndBoundaryAreNotOverdue()
     {
@@ -284,6 +299,7 @@ public sealed class TicketContractsTests
         }, now));
     }
 
+    // EF Core зберігає необов’язковий DueAt, а IsOverdue обчислюється під час читання.
     [Fact]
     public void SupportDbContext_ModelsDueAtAsNullableAndDoesNotPersistIsOverdue()
     {
@@ -300,6 +316,7 @@ public sealed class TicketContractsTests
         Assert.Null(ticketType.FindProperty(nameof(TicketResponse.IsOverdue)));
     }
 
+    // Перевіряє повний перелік статусів і пріоритетів та їхній порядок.
     [Fact]
     public void Enums_ContainExpectedValues()
     {

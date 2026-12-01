@@ -4,8 +4,10 @@ using Microsoft.OpenApi;
 
 namespace Support.Api;
 
+// Доповнює автоматично згенеровану схему OpenAPI описами й прикладами для маршрутів Helpdesk.
 public static class TicketOpenApiTransformer
 {
+    // Зразки JSON для документації Swagger зі сталими ID та датами.
     private const string TicketSearchResponseExample = """
         [
           {
@@ -186,6 +188,7 @@ public static class TicketOpenApiTransformer
         ]
         """;
 
+    // Обирає опис за комбінацією маршруту й HTTP-методу.
     public static Task TransformAsync(
         OpenApiOperation operation,
         OpenApiOperationTransformerContext context,
@@ -371,6 +374,7 @@ public static class TicketOpenApiTransformer
         return Task.CompletedTask;
     }
 
+    // Прикріплює приклад лише за наявності JSON-відповіді з потрібним HTTP-кодом.
     private static void SetContentExample(OpenApiOperation operation, string statusCode, JsonNode example)
     {
         if (operation.Responses.TryGetValue(statusCode, out var response) &&
@@ -380,6 +384,7 @@ public static class TicketOpenApiTransformer
         }
     }
 
+    // Додає зразок тіла запиту до наявного типу application/json.
     private static void SetRequestExample(OpenApiOperation operation, string example)
     {
         if (operation.RequestBody?.Content.TryGetValue("application/json", out var content) == true)
@@ -388,6 +393,7 @@ public static class TicketOpenApiTransformer
         }
     }
 
+    // Уточнює опис наявної відповіді з указаним HTTP-кодом.
     private static void SetResponseDescription(OpenApiOperation operation, string statusCode, string description)
     {
         if (operation.Responses.TryGetValue(statusCode, out var response))

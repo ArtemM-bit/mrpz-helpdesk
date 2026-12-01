@@ -4,10 +4,12 @@ using Microsoft.Extensions.Hosting;
 
 namespace Support.Api.Services;
 
+// Визначає ідентифікатор користувача за даними поточного HTTP-запиту.
 public sealed class HttpCurrentUserContext(
     IHttpContextAccessor httpContextAccessor,
     IHostEnvironment environment) : ICurrentUserContext
 {
+    // Тестовий заголовок для локальних запитів у середовищі Development.
     public const string DevelopmentUserIdHeader = "X-User-Id";
 
     private ClaimsPrincipal? User => httpContextAccessor.HttpContext?.User;
@@ -18,11 +20,13 @@ public sealed class HttpCurrentUserContext(
     {
         get
         {
+            // Автентифікований запит використовує ідентифікатор із claim навіть за наявності заголовка.
             if (IsAuthenticated)
             {
                 return User?.FindFirstValue(ClaimTypes.NameIdentifier);
             }
 
+            // Для анонімного запиту в Development приймаємо рівно одне значення заголовка.
             if (environment.IsDevelopment()
                 && httpContextAccessor.HttpContext?.Request.Headers.TryGetValue(
                     DevelopmentUserIdHeader, out var values) == true

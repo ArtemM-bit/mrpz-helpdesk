@@ -1,5 +1,7 @@
+# Базова адреса локального профілю запуску.
 @Support.Api_HostAddress = http://localhost:5132
 
+# Приклад запиту з початкового шаблону ASP.NET Core. У поточному API маршрут відсутній.
 GET {{Support.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
@@ -8,6 +10,7 @@ Accept: application/json
 # Development: use an existing ticket ID and a seeded user (1 or 2).
 @ticketId = 6f9619ff-8b86-d011-b42d-00cf4fc964ff
 
+# Поле text передає вміст коментаря. Для цього локального прикладу автора визначає X-User-Id.
 POST {{Support.Api_HostAddress}}/api/tickets/{{ticketId}}/comments
 Content-Type: application/json
 X-User-Id: 1
