@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Support.Api;
 using Support.Api.Data;
 using Support.Api.Services;
@@ -6,20 +7,44 @@ using Support.Api.Services;
 // Створюється об'єкт builder, у якому зберігається інформація про зареєстровані залежності.
 var builder = WebApplication.CreateBuilder(args);
 
-// Параметр SupportDatabase можна задати у конфігурації або через змінну середовища.
-var supportDatabaseConnection = builder.Configuration.GetConnectionString("SupportDatabase");
-if (string.IsNullOrWhiteSpace(supportDatabaseConnection))
-{
-    throw new InvalidOperationException(
-        "ConnectionStrings:SupportDatabase не задана. Укажите строку подключения в конфигурации " +
-        "или через переменную окружения ConnectionStrings__SupportDatabase.");
-}
-
-// Реєструємо контролери, документацію API, контекст SQL Server і прикладні сервіси.
+// Реєструємо контролери, документацію API і прикладні сервіси.
 builder.Services.AddControllers();
 builder.Services.AddOpenApi(options => options.AddOperationTransformer(TicketOpenApiTransformer.TransformAsync));
-builder.Services.AddDbContext<SupportDbContext>(options => options.UseSqlServer(supportDatabaseConnection));
 builder.Services.AddApplicationServices();
+
+// Контейнери використовують PostgreSQL, а локальний профіль за замовчуванням використовує SQL Server.
+switch (builder.Configuration["DatabaseProvider"] ?? "SqlServer")
+{
+    case "PostgreSQL":
+        var postgres = builder.Configuration.GetRequiredSection("PostgreSQL");
+        // Npgsql коректно екранує спеціальні символи у значеннях, зокрема в паролі.
+        var postgresConnection = new NpgsqlConnectionStringBuilder
+        {
+            Host = postgres.GetRequiredSection("Host").Value!,
+            Database = postgres.GetRequiredSection("Database").Value!,
+            Username = postgres.GetRequiredSection("Username").Value!,
+            Password = postgres.GetRequiredSection("Password").Value!
+        };
+        builder.Services.AddDbContext<PostgreSqlSupportDbContext>(options =>
+            options.UseNpgsql(postgresConnection.ConnectionString));
+        builder.Services.AddScoped<SupportDbContext>(services =>
+            services.GetRequiredService<PostgreSqlSupportDbContext>());
+        break;
+
+    case "SqlServer":
+        var sqlServerConnection = builder.Configuration.GetConnectionString("SupportDatabase");
+        if (string.IsNullOrWhiteSpace(sqlServerConnection))
+        {
+            throw new InvalidOperationException(
+                "Задайте рядок підключення SQL Server через ConnectionStrings__SupportDatabase.");
+        }
+
+        builder.Services.AddDbContext<SupportDbContext>(options => options.UseSqlServer(sqlServerConnection));
+        break;
+
+    default:
+        throw new InvalidOperationException("DatabaseProvider має бути SqlServer або PostgreSQL.");
+}
 
 // створюємо dependency injection контейнер
 var app = builder.Build();

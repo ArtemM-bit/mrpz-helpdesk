@@ -11,7 +11,7 @@ $env:ConnectionStrings__SupportDatabase = "Server=(local)\SQLEXPRESS;Database=Su
 З кореня репозиторію виконайте:
 
 ```powershell
-dotnet ef database update --project Support.Api --startup-project Support.Api
+dotnet ef database update --project Support.Api --startup-project Support.Api --context SupportDbContext
 ```
 
 Міграція створює таблиці `Categories` і `Tickets`, первинні ключі, індекс і зовнішній ключ `Tickets.CategoryId`. Видалення категорії, яка містить заявки, заборонене обмеженням `Restrict`.

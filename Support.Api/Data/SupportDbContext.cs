@@ -4,8 +4,17 @@ using Support.Api.Models;
 namespace Support.Api.Data;
 
 // Контекст EF Core для таблиць Helpdesk та їхніх зв’язків.
-public sealed class SupportDbContext(DbContextOptions<SupportDbContext> options) : DbContext(options)
+public class SupportDbContext : DbContext
 {
+    public SupportDbContext(DbContextOptions<SupportDbContext> options) : base(options)
+    {
+    }
+
+    // Дозволяє контексту PostgreSQL використовувати ту саму модель із власними параметрами EF Core.
+    protected SupportDbContext(DbContextOptions options) : base(options)
+    {
+    }
+
     public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<Ticket> Tickets => Set<Ticket>();
