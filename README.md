@@ -1,8 +1,63 @@
 # Support Helpdesk API
 
-REST API служби підтримки на .NET 10 і SQL Server. Через API можна створити заявку, призначити виконавця, змінити статус і переглянути коментарі.
+REST API служби підтримки на .NET 10. Через API можна створити заявку, призначити виконавця, змінити статус і переглянути коментарі.
 
-## Локальний запуск
+## Запуск у Docker Compose
+
+Запустіть Docker Desktop у режимі Linux-контейнерів. У PowerShell відкрийте корінь репозиторію та створіть `.env`, якщо його ще немає.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Відкрийте `.env` і замініть паролі зі зразка перед першим запуском. Git ігнорує цей файл. PostgreSQL бере `POSTGRES_DB`, `POSTGRES_USER` і `POSTGRES_PASSWORD` під час першої ініціалізації тому, а pgAdmin створює початковий обліковий запис із `PGADMIN_DEFAULT_EMAIL` та `PGADMIN_DEFAULT_PASSWORD`.
+
+```powershell
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+```
+
+| Сервіс | Адреса | Призначення |
+| --- | --- | --- |
+| `api` | [http://localhost:8080/swagger](http://localhost:8080/swagger) | Web API та Swagger UI |
+| `db` | `db:5432` у мережі Compose | PostgreSQL 17, дані зберігаються в томі `postgres_data` |
+| `pgadmin` | [http://localhost:5050](http://localhost:5050) | Вебінтерфейс PostgreSQL, налаштування зберігаються в томі `pgadmin_data` |
+
+`Dockerfile` спочатку збирає API в образі .NET SDK і копіює результат у фінальний образ ASP.NET Core. Compose створює спільну мережу, де `db` є DNS-іменем PostgreSQL. Перевірка `pg_isready` визначає, коли база готова приймати з’єднання. Після цього API підключається через Npgsql і застосовує міграцію PostgreSQL з початковими категоріями та користувачами.
+
+### Підключення pgAdmin
+
+Увійдіть у pgAdmin з `PGADMIN_DEFAULT_EMAIL` і `PGADMIN_DEFAULT_PASSWORD` із `.env`. Натисніть **Servers → Register → Server** і заповніть поля.
+
+| Поле pgAdmin | Значення |
+| --- | --- |
+| General → Name | `Helpdesk` |
+| Connection → Host name/address | `db` |
+| Connection → Port | `5432` |
+| Connection → Maintenance database | Значення `POSTGRES_DB`, у зразку `supportdb` |
+| Connection → Username | Значення `POSTGRES_USER`, у зразку `support` |
+| Connection → Password | Значення `POSTGRES_PASSWORD` |
+
+Після підключення відкрийте **Databases → supportdb → Schemas → public → Tables**. Там будуть `Categories`, `Tickets`, `Users`, `TicketComments` і таблиця історії міграцій.
+
+### Перевірка API та збереження даних
+
+1. Відкрийте Swagger, виконайте `POST /api/tickets` із JSON зі зразка нижче та скопіюйте `id` із відповіді `201 Created`.
+2. Виконайте `GET /api/tickets/{id}`. У pgAdmin відкрийте таблицю `Tickets` через **View/Edit Data → All Rows** і знайдіть цей `id`.
+3. Зупиніть і створіть контейнери заново. `docker compose down` зберігає іменовані томи. Прапорець `--volumes` видаляє їх разом із даними.
+
+   ```powershell
+   docker compose down
+   docker compose up -d
+   docker compose ps
+   ```
+
+4. Повторіть `GET /api/tickets/{id}` із тим самим `id`. Очікуваний результат — `200 OK` і та сама заявка. Це перевіряє, що дані залишилися в томі після створення нового контейнера PostgreSQL.
+
+Якщо Swagger ще не відкривається, перевірте стан сервісів через `docker compose ps` і перегляньте журнали командою `docker compose logs api db pgadmin`.
+
+## Локальний запуск із SQL Server
 
 Для запуску потрібні .NET 10 SDK і доступ до SQL Server.
 

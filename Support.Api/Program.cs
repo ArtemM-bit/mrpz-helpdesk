@@ -67,8 +67,11 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-// Налаштовуємо HTTP-конвеєр і підключаємо маршрути контролерів перед запуском сервера.
-app.UseHttpsRedirection();
+// У Docker Compose навчальний API доступний через HTTP на локальному порту.
+if (app.Configuration.GetValue("HttpsRedirection:Enabled", true))
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseAuthorization();
 
