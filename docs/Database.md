@@ -1,5 +1,7 @@
 # Схема бази даних
 
+Команди нижче стосуються SQL Server. Docker Compose використовує PostgreSQL. API застосовує його міграції під час запуску. Дивіться [інструкцію запуску в Docker Compose](../README.md#запуск-у-docker-compose).
+
 Для створення таблиць `Categories` і `Tickets` використовується міграція EF Core `CreateTicketAndCategory`.
 
 Перед застосуванням міграції задайте рядок підключення `ConnectionStrings:SupportDatabase` у конфігурації застосунку або через змінну середовища:
