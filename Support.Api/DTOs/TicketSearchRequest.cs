@@ -10,13 +10,15 @@ namespace Support.Api.DTOs;
 /// <param name="Status">Необов'язковий визначений цілий код статусу: 0 New, 1 InProgress, 2 Resolved або 3 Closed.</param>
 /// <param name="AssigneeId">Необов'язковий додатний ID відповідального працівника.</param>
 /// <param name="SortDirection">Необов'язкове asc або desc; за замовчуванням desc. Порядок при однаковій даті створення стабільний за ID за зростанням.</param>
+/// <param name="Limit">Необов'язкова максимальна кількість результатів від 1 до 100.</param>
 public sealed record TicketSearchRequest(
     string? Search = null,
     int? CategoryId = null,
     Priority? Priority = null,
     Status? Status = null,
     int? AssigneeId = null,
-    string? SortDirection = "desc") : IValidatableObject
+    string? SortDirection = "desc",
+    [property: Range(1, 100)] int? Limit = null) : IValidatableObject
 {
     // Повертає всі помилки переданих фільтрів та прив’язує кожну до відповідного поля.
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)

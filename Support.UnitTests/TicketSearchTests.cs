@@ -184,7 +184,9 @@ public sealed class TicketSearchTests
             new TicketSearchRequest(AssigneeId: -1),
             new TicketSearchRequest(Priority: (Priority)99),
             new TicketSearchRequest(Status: (Status)99),
-            new TicketSearchRequest(SortDirection: "sideways")
+            new TicketSearchRequest(SortDirection: "sideways"),
+            new TicketSearchRequest(Limit: 0),
+            new TicketSearchRequest(Limit: 101)
         };
 
         foreach (var request in invalidRequests)
@@ -204,6 +206,9 @@ public sealed class TicketSearchTests
         Assert.Equal("desc", new TicketSearchRequest().SortDirection);
         Assert.True(Validate(new TicketSearchRequest(SortDirection: " ASC ")));
         Assert.True(Validate(new TicketSearchRequest(CategoryId: 1, AssigneeId: 2)));
+        Assert.True(Validate(new TicketSearchRequest(Limit: 1)));
+        Assert.True(Validate(new TicketSearchRequest(Limit: 100)));
+        Assert.True(Validate(new TicketSearchRequest()));
     }
 
     // Напрямок змінює сортування за датою. За однакової дати заявки впорядковуються за ID.

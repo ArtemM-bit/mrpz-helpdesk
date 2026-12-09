@@ -74,7 +74,12 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             ? query.OrderBy(ticket => ticket.CreatedAt).ThenBy(ticket => ticket.Id)
             : query.OrderByDescending(ticket => ticket.CreatedAt).ThenBy(ticket => ticket.Id);
 
-        // Попередні Where та OrderBy будують запит. ToListAsync виконує його в БД і повертає список.
+        if (search.Limit is int limit)
+        {
+            query = query.Take(limit);
+        }
+
+        // Попередні Where, OrderBy та Take будують запит. ToListAsync виконує його в БД і повертає список.
         return await query.ToListAsync(cancellationToken);
     }
 

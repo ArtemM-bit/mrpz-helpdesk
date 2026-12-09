@@ -61,7 +61,7 @@ public sealed class TicketsController(
     /// в заголовку або описі (OR); значення, що складається лише з пробілів, ігнорується.
     /// За замовчуванням заявки сортуються за датою створення за спаданням.
     /// </remarks>
-    /// <param name="request">Необов'язкові параметри пошуку: search, categoryId, priority, status, assigneeId і sortDirection.</param>
+    /// <param name="request">Необов'язкові параметри пошуку: search, categoryId, priority, status, assigneeId, sortDirection і limit.</param>
     /// <param name="cancellationToken">Токен скасування запиту.</param>
     /// <response code="200">Список заявок, що відповідають фільтрам; якщо збігів немає, повертається порожній масив.</response>
     /// <response code="400">Параметр невалідний; відповідь містить опис помилки для кожного некоректного поля.</response>
