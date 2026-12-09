@@ -92,3 +92,84 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  jira-comment:
+    needs: publish
+    if: needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Comment on the Jira issue linked to the merged PR
+        uses: actions/github-script@v7
+        env:
+          JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const { data: pullRequests } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner,
+              repo,
+              commit_sha: context.sha,
+              per_page: 100,
+            });
+            const mergedPullRequest = pullRequests.find(pullRequest =>
+              pullRequest.merged_at && pullRequest.base.ref === 'main');
+
+            if (!mergedPullRequest) {
+              core.notice(`No merged PR for ${context.sha}; skipping Jira comment.`);
+              return;
+            }
+
+            const issueKey = [mergedPullRequest.head.ref, mergedPullRequest.title]
+              .map(value => value.match(/\b[A-Z][A-Z0-9]+-\d+\b/i)?.[0])
+              .find(Boolean)
+              ?.toUpperCase();
+
+            if (!issueKey) {
+              core.notice(`No Jira key found in PR #${mergedPullRequest.number}; skipping Jira comment.`);
+              return;
+            }
+
+            const jiraBaseUrl = process.env.JIRA_BASE_URL?.replace(/\/+$/, '');
+            const jiraEmail = process.env.JIRA_EMAIL;
+            const jiraApiToken = process.env.JIRA_API_TOKEN;
+            if (!jiraBaseUrl || !jiraEmail || !jiraApiToken) {
+              throw new Error('Set JIRA_BASE_URL, JIRA_EMAIL, and JIRA_API_TOKEN to enable Jira comments.');
+            }
+
+            const authorization = Buffer.from(`${jiraEmail}:${jiraApiToken}`).toString('base64');
+            const response = await fetch(`${jiraBaseUrl}/rest/api/3/issue/${issueKey}/comment`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Basic ${authorization}`,
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                body: {
+                  type: 'doc',
+                  version: 1,
+                  content: [{
+                    type: 'paragraph',
+                    content: [
+                      { type: 'text', text: 'Merged PR: ' },
+                      {
+                        type: 'text',
+                        text: mergedPullRequest.html_url,
+                        marks: [{ type: 'link', attrs: { href: mergedPullRequest.html_url } }],
+                      },
+                    ],
+                  }],
+                },
+              }),
+            });
+
+            if (!response.ok) {
+              throw new Error(`Jira comment failed for ${issueKey}: HTTP ${response.status}.`);
+            }
+
+            core.info(`Added PR link to Jira issue ${issueKey}.`);
