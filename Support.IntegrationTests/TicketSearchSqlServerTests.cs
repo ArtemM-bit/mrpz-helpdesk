@@ -239,9 +239,17 @@ public sealed class TicketSearchSqlServerTests
 
             if (testCollation is null)
             {
+                await using var validateCollation = connection.CreateCommand();
+                validateCollation.CommandText = "SELECT 1 FROM sys.fn_helpcollations() WHERE name = @collation";
+                validateCollation.Parameters.AddWithValue("@collation", supportCollation);
+                if (await validateCollation.ExecuteScalarAsync() is null)
+                {
+                    throw new InvalidOperationException(
+                        $"'{ProductionDatabaseName}' collation '{supportCollation}' is not supported by this SQL Server instance.");
+                }
+
                 await using var createDatabase = connection.CreateCommand();
-                var quotedCollation = supportCollation.Replace("]", "]]", StringComparison.Ordinal);
-                createDatabase.CommandText = $"CREATE DATABASE [SupportDbTests] COLLATE [{quotedCollation}]";
+                createDatabase.CommandText = $"CREATE DATABASE [SupportDbTests] COLLATE {supportCollation}";
                 await createDatabase.ExecuteNonQueryAsync();
                 return;
             }
