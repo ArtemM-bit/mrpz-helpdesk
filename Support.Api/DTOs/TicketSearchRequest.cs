@@ -18,7 +18,7 @@ public sealed record TicketSearchRequest(
     Status? Status = null,
     int? AssigneeId = null,
     string? SortDirection = "desc",
-    [property: Range(1, 100)] int? Limit = null) : IValidatableObject
+    int? Limit = null) : IValidatableObject
 {
     // Повертає всі помилки переданих фільтрів та прив’язує кожну до відповідного поля.
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -49,6 +49,13 @@ public sealed record TicketSearchRequest(
             yield return new ValidationResult(
                 "Status має бути визначеним значенням: 0, 1, 2 або 3.",
                 [nameof(Status)]);
+        }
+
+        if (Limit is < 1 or > 100)
+        {
+            yield return new ValidationResult(
+                "Limit має бути від 1 до 100.",
+                [nameof(Limit)]);
         }
 
         // Допустимі напрямки сортування перевіряємо після обрізання пробілів і без урахування регістру.
