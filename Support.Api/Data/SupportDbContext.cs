@@ -10,11 +10,6 @@ public class SupportDbContext : DbContext
     {
     }
 
-    // Дозволяє контексту PostgreSQL використовувати ту саму модель із власними параметрами EF Core.
-    protected SupportDbContext(DbContextOptions options) : base(options)
-    {
-    }
-
     public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<Ticket> Tickets => Set<Ticket>();

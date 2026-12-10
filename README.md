@@ -10,7 +10,7 @@ REST API служби підтримки на .NET 10. Через API можна
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Відкрийте `.env` і замініть паролі зі зразка перед першим запуском. Git ігнорує цей файл. PostgreSQL бере `POSTGRES_DB`, `POSTGRES_USER` і `POSTGRES_PASSWORD` під час першої ініціалізації тому, а pgAdmin створює початковий обліковий запис із `PGADMIN_DEFAULT_EMAIL` та `PGADMIN_DEFAULT_PASSWORD`.
+Заповніть у `.env` унікальні паролі для PostgreSQL і pgAdmin перед першим запуском; `.env.example` навмисно не містить значень паролів. Зберігайте їх лише локально або в менеджері секретів — Git ігнорує `.env`. PostgreSQL бере `POSTGRES_DB`, `POSTGRES_USER` і `POSTGRES_PASSWORD` під час першої ініціалізації тому, а pgAdmin створює початковий обліковий запис із `PGADMIN_DEFAULT_EMAIL` та `PGADMIN_DEFAULT_PASSWORD`.
 
 ```powershell
 docker compose config --quiet
@@ -57,25 +57,26 @@ docker compose ps
 
 Якщо Swagger ще не відкривається, перевірте стан сервісів через `docker compose ps` і перегляньте журнали командою `docker compose logs api db pgadmin`.
 
-## Локальний запуск із SQL Server
+## Локальний запуск із PostgreSQL
 
-Для запуску потрібні .NET 10 SDK і доступ до SQL Server.
+Для запуску потрібні .NET 10 SDK і PostgreSQL 17. API читає параметри підключення зі змінних середовища `PostgreSQL__Host`, `PostgreSQL__Port`, `PostgreSQL__Database`, `PostgreSQL__Username` і `PostgreSQL__Password`. Наприклад, у PowerShell задайте їх для локальної бази даних:
 
-1. Підготуйте порожню базу `SupportDb` у SQL Server.
-2. У PowerShell відкрийте корінь репозиторію та задайте рядок підключення. Приклад для локального SQL Server Express з автентифікацією Windows.
+```powershell
+$env:PostgreSQL__Host = "localhost"
+$env:PostgreSQL__Port = "5432"
+$env:PostgreSQL__Database = "supportdb"
+$env:PostgreSQL__Username = "support"
+$env:PostgreSQL__Password = "<your-local-password>"
+```
 
-   ```powershell
-   $env:ConnectionStrings__SupportDatabase = "Server=(local)\SQLEXPRESS;Database=SupportDb;Integrated Security=True;TrustServerCertificate=True;"
-   ```
+Після налаштування змінних у тому самому вікні відновіть залежності та запустіть API в профілі `http`:
 
-3. У тому самому вікні відновіть залежності та запустіть API в профілі `http`.
+```powershell
+dotnet restore Support.slnx
+dotnet run --project Support.Api --launch-profile http
+```
 
-   ```powershell
-   dotnet restore Support.slnx
-   dotnet run --project Support.Api --launch-profile http
-   ```
-
-Під час запуску API застосує міграції та додасть початкові категорії й користувачів. Якщо потрібно застосувати міграції окремо, встановіть EF Core CLI командою `dotnet tool install --global dotnet-ef --version 10.0.13` і скористайтеся [інструкцією для бази даних](docs/Database.md).
+Під час запуску API застосує міграції PostgreSQL та додасть початкові категорії й користувачів. Якщо потрібно застосувати міграції окремо, встановіть EF Core CLI командою `dotnet tool install --global dotnet-ef --version 10.0.13` і скористайтеся [інструкцією для бази даних](docs/Database.md).
 
 Базова адреса API — `http://localhost:5132`. У середовищі `Development` доступний [Swagger UI](http://localhost:5132/swagger), де можна переглядати маршрути, схеми, приклади запитів і відповідей та виконувати запити через **Try it out → Execute**. Профілі `http` та `https` налаштовані відкривати сторінку `swagger` у браузері. Для профілю `https` адреса Swagger UI — `https://localhost:7230/swagger`.
 
@@ -330,8 +331,25 @@ GitHub Actions запускає збірку й автоматичні тест�
 3. Через `PATCH /api/tickets/{id}/status` послідовно встановіть `1`, `2` і `3`. Переконайтеся, що `resolvedAt` з’являється після статусу `2` і залишається тим самим після статусу `3`.
 4. Перезапустіть API та виконайте `GET /api/tickets/{id}` з тим самим `id`. У відповіді мають бути збережений статус `3` і той самий виконавець.
 
-Для запуску автоматичних тестів виконайте в корені репозиторію `dotnet test Support.slnx`. Інтеграційні тести потребують доступу до SQL Server. Для запуску лише тестів, які працюють без SQL Server, використайте команду нижче.
+Модульні тести запускаються командою `dotnet test Support.UnitTests/Support.UnitTests.csproj`. Для повного запуску інтеграційних тестів потрібен доступний PostgreSQL 17; задайте для нього ті самі `PostgreSQL__*` змінні середовища, що й для застосунку. Тести використовують окрему базу `supportdbtests` і створюють її за потреби, тому обліковий запис має право створювати бази даних. Запустіть усі перевірки з кореня репозиторію:
 
 ```powershell
-dotnet test Support.slnx --filter 'FullyQualifiedName!~SupportDbConnectionTests'
+dotnet test Support.slnx
 ```
+
+## CI/CD у GitHub Actions
+
+`.github/workflows/ci.yml` запускає перевірки для Pull Request у `main` і push у `main`: відновлює NuGet-пакети з кешем, збирає рішення, запускає модульні та інтеграційні тести з окремою PostgreSQL 17, а потім збирає Docker-образ без публікації. Пароль тестової БД береться лише з GitHub Actions Secret `CI_POSTGRES_PASSWORD`; резервних чи згенерованих паролів workflow не використовує. GitHub не надає repository secrets workflow із зовнішніх fork PR, тому для таких PR інтеграційні перевірки потребують довіреної гілки в цьому репозиторії або окремого безпечного запуску.
+
+`.github/workflows/cd.yml` реагує на завершення CI, але публікує лише успішний CI для push у `main` із того самого репозиторію. CD перевіряє саме `head_sha` запуску CI й збирає його з кешем Docker. У GHCR публікується незмінний тег повного SHA; тег `latest` оновлюється лише якщо цей SHA все ще є поточним `main`. Одночасно виконується лише один CD. Після публікації зберігається Jira-коментар із посиланням на відповідний злитий PR. Розгортання на сервер не налаштоване.
+
+У **Settings → Secrets and variables → Actions** налаштуйте такі значення. Усі три Secrets потрібні для відповідних workflow:
+
+| Тип | Назва | Значення |
+| --- | --- | --- |
+| Secret | `CI_POSTGRES_PASSWORD` | Пароль для ізольованої тестової PostgreSQL у CI |
+| Secret | `JIRA_EMAIL` | Email облікового запису Jira для API |
+| Secret | `JIRA_API_TOKEN` | Jira API token цього облікового запису |
+| Variable | `JIRA_BASE_URL` | Базова HTTPS-адреса Jira, наприклад `https://your-site.atlassian.net` |
+
+Окремий GHCR secret не потрібен: CD використовує автоматичний `GITHUB_TOKEN`. У **Settings → Rules → Rulesets** (або налаштуваннях захисту гілки `main`) вручну додайте required status check `CI / validate`. Зміни `.github/workflows/ci.yml` можуть вимагати повторного вибору check після першого запуску CI. Дистанційний результат CI/CD доступний у вкладці **Actions** після push/PR; локальні перевірки не підтверджують віддалений запуск.
