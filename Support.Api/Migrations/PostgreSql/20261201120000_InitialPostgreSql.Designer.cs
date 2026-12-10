@@ -11,7 +11,7 @@ using Support.Api.Data;
 
 namespace Support.Api.Migrations.PostgreSql
 {
-    [DbContext(typeof(PostgreSqlSupportDbContext))]
+    [DbContext(typeof(SupportDbContext))]
     [Migration("20261201120000_InitialPostgreSql")]
     partial class InitialPostgreSql
     {
