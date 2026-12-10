@@ -83,6 +83,18 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
         return await query.ToListAsync(cancellationToken);
     }
 
+    // Читає всі категорії без відстеження змін і сортує їх за назвою за зростанням.
+    public async Task<IReadOnlyList<CategoryResponse>> GetCategoriesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Categories
+            .AsNoTracking()
+            .OrderBy(category => category.Name)
+            .ThenBy(category => category.Id)
+            .Select(category => new CategoryResponse(category.Id, category.Name))
+            .ToListAsync(cancellationToken);
+    }
+
     // Підраховує заявки за категоріями, а потім додає нуль для категорій без заявок.
     public async Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
         CancellationToken cancellationToken = default)
