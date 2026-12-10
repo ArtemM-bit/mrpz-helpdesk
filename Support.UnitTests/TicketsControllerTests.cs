@@ -248,7 +248,8 @@ public sealed class TicketsControllerTests
                 Priority: Priority.High,
                 Status: Status.New,
                 AssigneeId: 2,
-                SortDirection: " ASC "),
+                SortDirection: " ASC ",
+                Limit: 5),
             CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
@@ -261,9 +262,10 @@ public sealed class TicketsControllerTests
         Assert.Equal(2, receivedRequest?.AssigneeId);
         Assert.Equal("asc", receivedRequest?.SortDirection);
         Assert.Equal("TDD", receivedRequest?.Search);
+        Assert.Equal(5, receivedRequest?.Limit);
     }
 
-    // Некоректне сортування завершує запит із 400 до звернення в репозиторій.
+    // Некоректні параметри пошуку завершують запит із 400 до звернення в репозиторій.
     [Fact]
     public async Task Search_InvalidSortDirection_Returns400WithoutReadingStorage()
     {
@@ -297,6 +299,36 @@ public sealed class TicketsControllerTests
         Assert.Contains(nameof(TicketSearchRequest.Priority), problem.Errors.Keys);
         Assert.Contains(nameof(TicketSearchRequest.Status), problem.Errors.Keys);
         Assert.Contains(nameof(TicketSearchRequest.SortDirection), problem.Errors.Keys);
+        Assert.False(repositoryCalled);
+    }
+
+    // Limit поза діапазоном 1–100 дає 400 і не запускає пошук у сховищі.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(101)]
+    public async Task Search_InvalidLimit_Returns400WithoutReadingStorage(int limit)
+    {
+        var repositoryCalled = false;
+        var repository = new StubTicketRepository(searchAsync: _ =>
+        {
+            repositoryCalled = true;
+            return Task.FromResult<IReadOnlyList<Ticket>>([]);
+        });
+        var controller = new TicketsController(
+            new StubTicketCreationService(_ => throw new InvalidOperationException()),
+            repository,
+            new StubTicketAssignmentService(_ => throw new InvalidOperationException()),
+            UnusedStatusService(),
+            UnusedCommentService(),
+            UnusedDeadlineService());
+
+        var result = await controller.Search(
+            new TicketSearchRequest(Limit: limit),
+            CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
+        var problem = Assert.IsType<ValidationProblemDetails>(badRequest.Value);
+        Assert.Contains(nameof(TicketSearchRequest.Limit), problem.Errors.Keys);
         Assert.False(repositoryCalled);
     }
 

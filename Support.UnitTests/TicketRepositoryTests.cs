@@ -151,6 +151,15 @@ public sealed class TicketRepositoryTests
         Assert.Equal(3, tickets.Count);
         Assert.Equal([lowerIdTicketId, sameDateTicketId, newerTicketId], tickets.Select(ticket => ticket.Id));
 
+        var limited = await new TicketRepository(readContext).SearchAsync(
+            new TicketSearchRequest(
+                Priority: Priority.High,
+                CategoryId: 1,
+                Status: Status.New,
+                SortDirection: "asc",
+                Limit: 2));
+        Assert.Equal([lowerIdTicketId, sameDateTicketId], limited.Select(ticket => ticket.Id));
+
         var descending = await new TicketRepository(readContext).SearchAsync(
             new TicketSearchRequest(Priority: Priority.High, CategoryId: 1, Status: Status.New, SortDirection: "desc"));
 
