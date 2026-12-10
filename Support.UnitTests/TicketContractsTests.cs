@@ -111,7 +111,7 @@ public sealed class TicketContractsTests
     public void SupportDbContext_ConfiguresCategoryToTicketRelationship()
     {
         var options = new DbContextOptionsBuilder<SupportDbContext>()
-            .UseSqlServer("Server=(local);Database=SupportDb;Trusted_Connection=True;")
+            .UseNpgsql("Host=localhost;Database=supportdb;Username=support")
             .Options;
 
         using var context = new SupportDbContext(options);
@@ -128,7 +128,7 @@ public sealed class TicketContractsTests
     public void SupportDbContext_ConfiguresOptionalAssigneeAndRequiredCommentRelationships()
     {
         var options = new DbContextOptionsBuilder<SupportDbContext>()
-            .UseSqlServer("Server=(local);Database=SupportDb;Trusted_Connection=True;")
+            .UseNpgsql("Host=localhost;Database=supportdb;Username=support")
             .Options;
 
         using var context = new SupportDbContext(options);
@@ -151,12 +151,12 @@ public sealed class TicketContractsTests
         Assert.Equal(DeleteBehavior.Restrict, authorRelationship.DeleteBehavior);
     }
 
-    // Назва категорії, заголовок і опис заявки мають тип nvarchar очікуваної довжини.
+    // Назва категорії, заголовок і опис заявки мають тип character varying очікуваної довжини.
     [Fact]
     public void SupportDbContext_UsesUnicodeColumnsForText()
     {
         var options = new DbContextOptionsBuilder<SupportDbContext>()
-            .UseSqlServer("Server=(local);Database=SupportDb;Trusted_Connection=True;")
+            .UseNpgsql("Host=localhost;Database=supportdb;Username=support")
             .Options;
 
         using var context = new SupportDbContext(options);
@@ -167,9 +167,9 @@ public sealed class TicketContractsTests
         var ticketDescription = context.Model.FindEntityType(typeof(Ticket))!
             .FindProperty(nameof(Ticket.Description))!;
 
-        Assert.Equal("nvarchar(100)", categoryName.GetColumnType());
-        Assert.Equal("nvarchar(200)", ticketTitle.GetColumnType());
-        Assert.Equal("nvarchar(4000)", ticketDescription.GetColumnType());
+        Assert.Equal("character varying(100)", categoryName.GetColumnType());
+        Assert.Equal("character varying(200)", ticketTitle.GetColumnType());
+        Assert.Equal("character varying(4000)", ticketDescription.GetColumnType());
     }
 
     // Початковий набір категорій має очікувані ID й українські назви.
@@ -304,7 +304,7 @@ public sealed class TicketContractsTests
     public void SupportDbContext_ModelsDueAtAsNullableAndDoesNotPersistIsOverdue()
     {
         var options = new DbContextOptionsBuilder<SupportDbContext>()
-            .UseSqlServer("Server=(local);Database=SupportDb;Trusted_Connection=True;")
+            .UseNpgsql("Host=localhost;Database=supportdb;Username=support")
             .Options;
 
         using var context = new SupportDbContext(options);
@@ -312,7 +312,7 @@ public sealed class TicketContractsTests
         var dueAt = ticketType.FindProperty(nameof(Ticket.DueAt))!;
 
         Assert.True(dueAt.IsNullable);
-        Assert.Equal("datetimeoffset", dueAt.GetColumnType());
+        Assert.Equal("timestamp with time zone", dueAt.GetColumnType());
         Assert.Null(ticketType.FindProperty(nameof(TicketResponse.IsOverdue)));
     }
 

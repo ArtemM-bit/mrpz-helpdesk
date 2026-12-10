@@ -57,25 +57,26 @@ docker compose ps
 
 Якщо Swagger ще не відкривається, перевірте стан сервісів через `docker compose ps` і перегляньте журнали командою `docker compose logs api db pgadmin`.
 
-## Локальний запуск із SQL Server
+## Локальний запуск із PostgreSQL
 
-Для запуску потрібні .NET 10 SDK і доступ до SQL Server.
+Для запуску потрібні .NET 10 SDK і PostgreSQL 17. API читає параметри підключення зі змінних середовища `PostgreSQL__Host`, `PostgreSQL__Port`, `PostgreSQL__Database`, `PostgreSQL__Username` і `PostgreSQL__Password`. Наприклад, у PowerShell задайте їх для локальної бази даних:
 
-1. Підготуйте порожню базу `SupportDb` у SQL Server.
-2. У PowerShell відкрийте корінь репозиторію та задайте рядок підключення. Приклад для локального SQL Server Express з автентифікацією Windows.
+```powershell
+$env:PostgreSQL__Host = "localhost"
+$env:PostgreSQL__Port = "5432"
+$env:PostgreSQL__Database = "supportdb"
+$env:PostgreSQL__Username = "support"
+$env:PostgreSQL__Password = "<your-local-password>"
+```
 
-   ```powershell
-   $env:ConnectionStrings__SupportDatabase = "Server=(local)\SQLEXPRESS;Database=SupportDb;Integrated Security=True;TrustServerCertificate=True;"
-   ```
+Після налаштування змінних у тому самому вікні відновіть залежності та запустіть API в профілі `http`:
 
-3. У тому самому вікні відновіть залежності та запустіть API в профілі `http`.
+```powershell
+dotnet restore Support.slnx
+dotnet run --project Support.Api --launch-profile http
+```
 
-   ```powershell
-   dotnet restore Support.slnx
-   dotnet run --project Support.Api --launch-profile http
-   ```
-
-Під час запуску API застосує міграції та додасть початкові категорії й користувачів. Якщо потрібно застосувати міграції окремо, встановіть EF Core CLI командою `dotnet tool install --global dotnet-ef --version 10.0.13` і скористайтеся [інструкцією для бази даних](docs/Database.md).
+Під час запуску API застосує міграції PostgreSQL та додасть початкові категорії й користувачів. Якщо потрібно застосувати міграції окремо, встановіть EF Core CLI командою `dotnet tool install --global dotnet-ef --version 10.0.13` і скористайтеся [інструкцією для бази даних](docs/Database.md).
 
 Базова адреса API — `http://localhost:5132`. У середовищі `Development` доступний [Swagger UI](http://localhost:5132/swagger), де можна переглядати маршрути, схеми, приклади запитів і відповідей та виконувати запити через **Try it out → Execute**. Профілі `http` та `https` налаштовані відкривати сторінку `swagger` у браузері. Для профілю `https` адреса Swagger UI — `https://localhost:7230/swagger`.
 
@@ -325,8 +326,8 @@ GET /api/statistics/categories
 3. Через `PATCH /api/tickets/{id}/status` послідовно встановіть `1`, `2` і `3`. Переконайтеся, що `resolvedAt` з’являється після статусу `2` і залишається тим самим після статусу `3`.
 4. Перезапустіть API та виконайте `GET /api/tickets/{id}` з тим самим `id`. У відповіді мають бути збережений статус `3` і той самий виконавець.
 
-Для запуску автоматичних тестів виконайте в корені репозиторію `dotnet test Support.slnx`. Інтеграційні тести потребують доступу до SQL Server. Для запуску лише тестів, які працюють без SQL Server, використайте команду нижче.
+Модульні тести запускаються командою `dotnet test Support.UnitTests/Support.UnitTests.csproj`. Для повного запуску інтеграційних тестів потрібен доступний PostgreSQL 17; задайте для нього ті самі `PostgreSQL__*` змінні середовища, що й для застосунку. Тести використовують окрему базу `supportdbtests` і створюють її за потреби, тому обліковий запис має право створювати бази даних. Запустіть усі перевірки з кореня репозиторію:
 
 ```powershell
-dotnet test Support.slnx --filter 'FullyQualifiedName!~SupportDbConnectionTests'
+dotnet test Support.slnx
 ```

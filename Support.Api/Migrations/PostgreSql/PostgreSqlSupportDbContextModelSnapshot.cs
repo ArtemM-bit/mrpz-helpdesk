@@ -10,8 +10,8 @@ using Support.Api.Data;
 
 namespace Support.Api.Migrations.PostgreSql
 {
-    [DbContext(typeof(PostgreSqlSupportDbContext))]
-    partial class PostgreSqlSupportDbContextModelSnapshot : ModelSnapshot
+    [DbContext(typeof(SupportDbContext))]
+    partial class SupportDbContextModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)
         {

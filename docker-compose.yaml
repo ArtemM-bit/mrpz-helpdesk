@@ -7,7 +7,6 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_HTTP_PORTS: "8080"
       HttpsRedirection__Enabled: "false"
-      DatabaseProvider: PostgreSQL
       PostgreSQL__Host: db
       PostgreSQL__Database: "${POSTGRES_DB:?Set POSTGRES_DB in .env}"
       PostgreSQL__Username: "${POSTGRES_USER:?Set POSTGRES_USER in .env}"

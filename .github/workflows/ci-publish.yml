@@ -13,22 +13,27 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     services:
-      sqlserver:
-        image: mcr.microsoft.com/mssql/server:2022-latest
+      postgres:
+        image: postgres:17
         env:
-          ACCEPT_EULA: Y
-          MSSQL_SA_PASSWORD: CiPassword!12345
+          POSTGRES_DB: supportdb
+          POSTGRES_USER: support
+          POSTGRES_PASSWORD: CiPassword12345
         ports:
-          - 1433:1433
+          - 5432:5432
         options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiPassword!12345' -Q 'SELECT 1' -C -b"
+          --health-cmd "pg_isready -h 127.0.0.1 -U support -d supportdb"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
     env:
       ASPNETCORE_URLS: http://localhost:5132
       HttpsRedirection__Enabled: false
-      ConnectionStrings__SupportDatabase: "Server=localhost,1433;Database=SupportDb;User Id=sa;Password=CiPassword!12345;TrustServerCertificate=True;Encrypt=False"
+      PostgreSQL__Host: localhost
+      PostgreSQL__Port: 5432
+      PostgreSQL__Database: supportdb
+      PostgreSQL__Username: support
+      PostgreSQL__Password: CiPassword12345
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
