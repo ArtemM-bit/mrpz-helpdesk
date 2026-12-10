@@ -10,7 +10,7 @@ REST API служби підтримки на .NET 10. Через API можна
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Відкрийте `.env` і замініть паролі зі зразка перед першим запуском. Git ігнорує цей файл. PostgreSQL бере `POSTGRES_DB`, `POSTGRES_USER` і `POSTGRES_PASSWORD` під час першої ініціалізації тому, а pgAdmin створює початковий обліковий запис із `PGADMIN_DEFAULT_EMAIL` та `PGADMIN_DEFAULT_PASSWORD`.
+Заповніть у `.env` унікальні паролі для PostgreSQL і pgAdmin перед першим запуском; `.env.example` навмисно не містить значень паролів. Зберігайте їх лише локально або в менеджері секретів — Git ігнорує `.env`. PostgreSQL бере `POSTGRES_DB`, `POSTGRES_USER` і `POSTGRES_PASSWORD` під час першої ініціалізації тому, а pgAdmin створює початковий обліковий запис із `PGADMIN_DEFAULT_EMAIL` та `PGADMIN_DEFAULT_PASSWORD`.
 
 ```powershell
 docker compose config --quiet
@@ -331,3 +331,20 @@ GET /api/statistics/categories
 ```powershell
 dotnet test Support.slnx
 ```
+
+## CI/CD у GitHub Actions
+
+`.github/workflows/ci.yml` запускає перевірки для Pull Request у `main` і push у `main`: відновлює NuGet-пакети з кешем, збирає рішення, запускає модульні та інтеграційні тести з окремою PostgreSQL 17, а потім збирає Docker-образ без публікації. Пароль тестової БД береться лише з GitHub Actions Secret `CI_POSTGRES_PASSWORD`; резервних чи згенерованих паролів workflow не використовує. GitHub не надає repository secrets workflow із зовнішніх fork PR, тому для таких PR інтеграційні перевірки потребують довіреної гілки в цьому репозиторії або окремого безпечного запуску.
+
+`.github/workflows/cd.yml` реагує на завершення CI, але публікує лише успішний CI для push у `main` із того самого репозиторію. CD перевіряє саме `head_sha` запуску CI й збирає його з кешем Docker. У GHCR публікується незмінний тег повного SHA; тег `latest` оновлюється лише якщо цей SHA все ще є поточним `main`. Одночасно виконується лише один CD. Після публікації зберігається Jira-коментар із посиланням на відповідний злитий PR. Розгортання на сервер не налаштоване.
+
+У **Settings → Secrets and variables → Actions** налаштуйте такі значення. Усі три Secrets потрібні для відповідних workflow:
+
+| Тип | Назва | Значення |
+| --- | --- | --- |
+| Secret | `CI_POSTGRES_PASSWORD` | Пароль для ізольованої тестової PostgreSQL у CI |
+| Secret | `JIRA_EMAIL` | Email облікового запису Jira для API |
+| Secret | `JIRA_API_TOKEN` | Jira API token цього облікового запису |
+| Variable | `JIRA_BASE_URL` | Базова HTTPS-адреса Jira, наприклад `https://your-site.atlassian.net` |
+
+Окремий GHCR secret не потрібен: CD використовує автоматичний `GITHUB_TOKEN`. У **Settings → Rules → Rulesets** (або налаштуваннях захисту гілки `main`) вручну додайте required status check `CI / validate`. Зміни `.github/workflows/ci.yml` можуть вимагати повторного вибору check після першого запуску CI. Дистанційний результат CI/CD доступний у вкладці **Actions** після push/PR; локальні перевірки не підтверджують віддалений запуск.
