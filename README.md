@@ -334,15 +334,15 @@ dotnet test Support.slnx
 
 ## CI/CD у GitHub Actions
 
-`.github/workflows/ci.yml` запускає перевірки для Pull Request у `main` і push у `main`: відновлює NuGet-пакети з кешем, збирає рішення, запускає модульні та інтеграційні тести з окремою PostgreSQL 17, а потім збирає Docker-образ без публікації. Для пароля тестової БД CI використовує `CI_POSTGRES_PASSWORD`, якщо цей GitHub Actions Secret налаштовано; для PR із форків, де Secrets недоступні, застосовується тимчасовий пароль на основі ID та номера спроби запуску.
+`.github/workflows/ci.yml` запускає перевірки для Pull Request у `main` і push у `main`: відновлює NuGet-пакети з кешем, збирає рішення, запускає модульні та інтеграційні тести з окремою PostgreSQL 17, а потім збирає Docker-образ без публікації. Пароль тестової БД береться лише з GitHub Actions Secret `CI_POSTGRES_PASSWORD`; резервних чи згенерованих паролів workflow не використовує. GitHub не надає repository secrets workflow із зовнішніх fork PR, тому для таких PR інтеграційні перевірки потребують довіреної гілки в цьому репозиторії або окремого безпечного запуску.
 
 `.github/workflows/cd.yml` реагує на завершення CI, але публікує лише успішний CI для push у `main` із того самого репозиторію. CD перевіряє саме `head_sha` запуску CI й збирає його з кешем Docker. У GHCR публікується незмінний тег повного SHA; тег `latest` оновлюється лише якщо цей SHA все ще є поточним `main`. Одночасно виконується лише один CD. Після публікації зберігається Jira-коментар із посиланням на відповідний злитий PR. Розгортання на сервер не налаштоване.
 
-У **Settings → Secrets and variables → Actions** налаштуйте такі значення. `JIRA_EMAIL` і `JIRA_API_TOKEN` потрібні для Jira-коментарів, а `CI_POSTGRES_PASSWORD` є необов’язковим:
+У **Settings → Secrets and variables → Actions** налаштуйте такі значення. Усі три Secrets потрібні для відповідних workflow:
 
 | Тип | Назва | Значення |
 | --- | --- | --- |
-| Secret | `CI_POSTGRES_PASSWORD` | Пароль для тестової PostgreSQL у CI (для PR із форків використовується тимчасове значення) |
+| Secret | `CI_POSTGRES_PASSWORD` | Пароль для ізольованої тестової PostgreSQL у CI |
 | Secret | `JIRA_EMAIL` | Email облікового запису Jira для API |
 | Secret | `JIRA_API_TOKEN` | Jira API token цього облікового запису |
 | Variable | `JIRA_BASE_URL` | Базова HTTPS-адреса Jira, наприклад `https://your-site.atlassian.net` |

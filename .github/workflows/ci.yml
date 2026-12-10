@@ -22,7 +22,7 @@ jobs:
         env:
           POSTGRES_DB: supportdb
           POSTGRES_USER: support
-          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}
+          POSTGRES_PASSWORD: ${{ secrets.CI_POSTGRES_PASSWORD }}
         ports:
           - 5432:5432
         options: >-
@@ -37,7 +37,7 @@ jobs:
       PostgreSQL__Port: 5432
       PostgreSQL__Database: supportdb
       PostgreSQL__Username: support
-      PostgreSQL__Password: ${{ secrets.CI_POSTGRES_PASSWORD || format('ci-{0}-{1}', github.run_id, github.run_attempt) }}
+      PostgreSQL__Password: ${{ secrets.CI_POSTGRES_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
