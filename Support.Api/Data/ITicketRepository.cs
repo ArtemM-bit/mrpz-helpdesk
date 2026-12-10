@@ -20,6 +20,11 @@ public interface ITicketRepository
         TicketSearchRequest search,
         CancellationToken cancellationToken = default);
 
+    // Повертає всі категорії у форматі відповіді, відсортовані за назвою.
+    Task<IReadOnlyList<CategoryResponse>> GetCategoriesAsync(
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<CategoryResponse>>([]);
+
     // Повертає зведення для всіх категорій, включно з порожніми.
     Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
         CancellationToken cancellationToken = default);

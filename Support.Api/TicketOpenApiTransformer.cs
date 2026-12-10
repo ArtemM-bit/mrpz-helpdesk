@@ -26,6 +26,16 @@ public static class TicketOpenApiTransformer
         ]
         """;
 
+    private const string CategoryResponseExample = """
+        [
+          { "id": 1, "name": "обладнання" },
+          { "id": 2, "name": "програмне забезпечення" },
+          { "id": 3, "name": "мережа" },
+          { "id": 4, "name": "доступ до облікового запису" },
+          { "id": 5, "name": "інше" }
+        ]
+        """;
+
     private const string CategoryStatisticsResponseExample = """
         [
           { "categoryId": 1, "categoryName": "обладнання", "ticketCount": 2 },
@@ -255,6 +265,15 @@ public static class TicketOpenApiTransformer
             SetResponseDescription(operation, "400", "Помилки валідації у вигляді об'єкта, де ключ — назва поля, а значення — масив повідомлень.");
             SetContentExample(operation, "201", JsonNode.Parse(TicketResponseExample)!);
             SetContentExample(operation, "400", JsonNode.Parse(ValidationErrorExample)!);
+        }
+        else if (path == "api/categories" && context.Description.HttpMethod == "GET")
+        {
+            operation.Summary = "Отримати доступні категорії";
+            operation.Description = """
+                Повертає масив усіх категорій із бази даних у форматі `CategoryResponse`. Кожен елемент містить `id` (integer) та `name` (string). Категорії сортуються за `name` за зростанням. Якщо категорій немає, повертається порожній масив `[]`.
+                """;
+            SetResponseDescription(operation, "200", "Усі категорії відсортовані за назвою або порожній масив.");
+            SetContentExample(operation, "200", JsonNode.Parse(CategoryResponseExample)!);
         }
         else if (path == "api/statistics/categories" && context.Description.HttpMethod == "GET")
         {
