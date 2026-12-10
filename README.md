@@ -322,7 +322,7 @@ GET /api/statistics/categories
 
 ## CI та публікація контейнера
 
-GitHub Actions запускає збірку й автоматичні тести для pull request до `main` та push до `main` або тегів `v*`. Перевірки використовують SQL Server для інтеграційних тестів. Після успішної перевірки push до `main` публікує `latest` у GitHub Container Registry; push тегу `v*` публікує образ із відповідним тегом. Образ: `ghcr.io/artemm-bit/mrpz-helpdesk`.
+GitHub Actions перевіряє pull request до `main` і push до `main`. Інтеграційні тести використовують PostgreSQL 17. Після успішних перевірок push до `main` окремий CD публікує образ `ghcr.io/artemm-bit/mrpz-helpdesk` у GitHub Container Registry. Деталі наведено в розділі [CI/CD у GitHub Actions](#cicd-у-github-actions).
 
 ## Як перевірити роботу
 
@@ -339,7 +339,9 @@ dotnet test Support.slnx
 
 ## CI/CD у GitHub Actions
 
-`.github/workflows/ci.yml` запускає перевірки для Pull Request у `main` і push у `main`: відновлює NuGet-пакети з кешем, збирає рішення, запускає модульні та інтеграційні тести з окремою PostgreSQL 17, а потім збирає Docker-образ без публікації. Пароль тестової БД береться лише з GitHub Actions Secret `CI_POSTGRES_PASSWORD`; резервних чи згенерованих паролів workflow не використовує. GitHub не надає repository secrets workflow із зовнішніх fork PR, тому для таких PR інтеграційні перевірки потребують довіреної гілки в цьому репозиторії або окремого безпечного запуску.
+`.github/workflows/ci.yml` запускає три паралельні перевірки для Pull Request у `main` і push у `main`: збірку API з модульними тестами, збірку API з інтеграційними тестами PostgreSQL 17 та збірку Docker-образу без публікації. Тестові завдання відновлюють NuGet-пакети з кешем і зберігають звіти TRX в артефактах запуску, зокрема після помилки тестів. Інтеграційні тести самостійно створюють базу `supportdbtests` і застосовують міграції; окремий запуск API для підготовки БД не потрібний. Підсумкове завдання `validate` завершується успішно лише після успіху всіх трьох перевірок. Назва workflow залишається `CI`, щоб зберегти запуск CD і required status check `CI / validate`.
+
+Пароль тестової БД береться лише з GitHub Actions Secret `CI_POSTGRES_PASSWORD`; резервних чи згенерованих паролів workflow не використовує. GitHub не надає repository secrets workflow із зовнішніх fork PR, тому для таких PR інтеграційні перевірки потребують довіреної гілки в цьому репозиторії або окремого безпечного запуску.
 
 `.github/workflows/cd.yml` реагує на завершення CI, але публікує лише успішний CI для push у `main` із того самого репозиторію. CD перевіряє саме `head_sha` запуску CI й збирає його з кешем Docker. У GHCR публікується незмінний тег повного SHA; тег `latest` оновлюється лише якщо цей SHA все ще є поточним `main`. Одночасно виконується лише один CD. Після публікації зберігається Jira-коментар із посиланням на відповідний злитий PR. Розгортання на сервер не налаштоване.
 

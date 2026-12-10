@@ -1,4 +1,5 @@
 name: CI
+run-name: 'CI - Build and test - ${{ github.event.pull_request.title || github.event.head_commit.message }}'
 
 on:
   pull_request:
@@ -14,8 +15,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
+  unit_tests:
+    name: Build and run unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-unit-${{ hashFiles('**/*.csproj') }}
+          restore-keys: ${{ runner.os }}-nuget-
+      - name: Restore unit-test dependencies
+        run: dotnet restore Support.UnitTests/Support.UnitTests.csproj
+      - name: Build API and unit tests
+        run: dotnet build Support.UnitTests/Support.UnitTests.csproj --configuration Release --no-restore
+      - name: Run unit tests
+        run: >-
+          dotnet test Support.UnitTests/Support.UnitTests.csproj
+          --configuration Release --no-build --no-restore
+          --logger "trx;LogFileName=unit-tests.trx"
+          --results-directory TestResults/unit
+      - name: Upload unit-test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: TestResults/unit/*.trx
+          if-no-files-found: ignore
+
+  integration_tests:
+    name: Build and run PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17
@@ -31,44 +69,51 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      ASPNETCORE_URLS: http://localhost:5132
-      HttpsRedirection__Enabled: false
       PostgreSQL__Host: localhost
       PostgreSQL__Port: 5432
       PostgreSQL__Database: supportdb
       PostgreSQL__Username: support
       PostgreSQL__Password: ${{ secrets.CI_POSTGRES_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - name: Cache NuGet packages
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          key: ${{ runner.os }}-nuget-integration-${{ hashFiles('**/*.csproj') }}
           restore-keys: ${{ runner.os }}-nuget-
-      - name: Restore
-        run: dotnet restore Support.slnx
-      - name: Build
-        run: dotnet build Support.slnx --configuration Release --no-restore
-      - name: Initialize integration-test database
-        run: |
-          dotnet Support.Api/bin/Release/net10.0/Support.Api.dll > api.log 2>&1 &
-          api_pid=$!
-          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 30); do
-            if curl --silent --fail http://localhost:5132/api/tickets > /dev/null; then
-              exit 0
-            fi
-            sleep 2
-          done
-          cat api.log
-          exit 1
-      - name: Test
-        run: dotnet test Support.slnx --configuration Release --no-build --no-restore
-      - uses: docker/setup-buildx-action@v3
+      - name: Restore integration-test dependencies
+        run: dotnet restore Support.IntegrationTests/Support.IntegrationTests.csproj
+      - name: Build API and integration tests
+        run: dotnet build Support.IntegrationTests/Support.IntegrationTests.csproj --configuration Release --no-restore
+      - name: Run PostgreSQL integration tests
+        run: >-
+          dotnet test Support.IntegrationTests/Support.IntegrationTests.csproj
+          --configuration Release --no-build --no-restore
+          --logger "trx;LogFileName=integration-tests.trx"
+          --results-directory TestResults/integration
+      - name: Upload integration-test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
+          path: TestResults/integration/*.trx
+          if-no-files-found: ignore
+
+  docker_build:
+    name: Build Docker image without publishing
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source code
+        uses: actions/checkout@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
       - name: Build Docker image (no push)
         uses: docker/build-push-action@v6
         with:
@@ -77,3 +122,22 @@ jobs:
           push: false
           cache-from: type=gha,scope=support-api
           cache-to: type=gha,mode=max,scope=support-api
+
+  validate:
+    needs: [unit_tests, integration_tests, docker_build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require all CI checks to pass
+        env:
+          UNIT_TESTS_RESULT: ${{ needs.unit_tests.result }}
+          INTEGRATION_TESTS_RESULT: ${{ needs.integration_tests.result }}
+          DOCKER_BUILD_RESULT: ${{ needs.docker_build.result }}
+        run: |
+          if [[ "$UNIT_TESTS_RESULT" != 'success' ||
+                "$INTEGRATION_TESTS_RESULT" != 'success' ||
+                "$DOCKER_BUILD_RESULT" != 'success' ]]; then
+            echo "::error::CI checks failed: unit=$UNIT_TESTS_RESULT, integration=$INTEGRATION_TESTS_RESULT, docker=$DOCKER_BUILD_RESULT"
+            exit 1
+          fi
