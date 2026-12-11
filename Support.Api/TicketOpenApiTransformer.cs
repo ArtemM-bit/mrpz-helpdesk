@@ -210,7 +210,7 @@ public static class TicketOpenApiTransformer
         {
             operation.Summary = "Пошук заявок";
             operation.Description = """
-                Повертає масив `TicketResponse`; якщо збігів немає, повертається `[]`. Усі параметри необов'язкові. Різні фільтри (`search`, `categoryId`, `priority`, `status`, `assigneeId`) комбінуються через AND. `search` шукає без урахування регістру в `Title` АБО `Description` (OR); зовнішні пробіли обрізаються, значення лише з пробілів ігнорується.
+                Повертає масив `TicketResponse`; якщо збігів немає, повертається `[]`. Усі параметри необов'язкові. Різні фільтри (`search`, `categoryId`, `priority`, `status`, `assigneeId`, `onlyUnassigned`) комбінуються через AND. `search` шукає без урахування регістру в `Title` АБО `Description` (OR); зовнішні пробіли обрізаються, значення лише з пробілів ігнорується.
 
                 | Параметр | Тип | Допустимі значення | Типове значення |
                 | --- | --- | --- | --- |
@@ -219,11 +219,12 @@ public static class TicketOpenApiTransformer
                 | `priority` | integer | `0` = `Low`, `1` = `Medium`, `2` = `High`, `3` = `Critical` | немає фільтра |
                 | `status` | integer | `0` = `New`, `1` = `InProgress`, `2` = `Resolved`, `3` = `Closed` | немає фільтра |
                 | `assigneeId` | integer | додатний ID відповідального працівника | немає фільтра |
+                | `onlyUnassigned` | boolean | якщо `true`, лише заявки з `AssigneeId = null`; конфліктує з `assigneeId` | `false` |
                 | `sortDirection` | string | `asc` або `desc` (без урахування регістру; зовнішні пробіли обрізаються) | `desc` |
 
                 Сортування застосовується за `CreatedAt`; за однакового часу заявки впорядковуються за `Id` за зростанням. За `desc` дата сортується за спаданням, за `asc` — за зростанням.
 
-                `400 Bad Request` повертається з описом помилки для `categoryId` або `assigneeId`, що не перевищує 0, невизначеного коду `status` чи `priority`, або `sortDirection`, відмінного від `asc`/`desc`. Невідомий додатний `categoryId` або `assigneeId` сам по собі не є помилкою та дає порожній результат.
+                `400 Bad Request` повертається з описом помилки для `categoryId` або `assigneeId`, що не перевищує 0, одночасного передавання `onlyUnassigned=true` і `assigneeId`, невизначеного коду `status` чи `priority`, або `sortDirection`, відмінного від `asc`/`desc`. Невідомий додатний `categoryId` або `assigneeId` сам по собі не є помилкою та дає порожній результат. Наприклад, `GET /api/tickets?OnlyUnassigned=true&Status=0` повертає непризначені нові заявки.
                 """;
 
             foreach (var parameter in operation.Parameters)
@@ -235,6 +236,7 @@ public static class TicketOpenApiTransformer
                     "priority" => "Необов'язковий визначений integer: 0 Low, 1 Medium, 2 High, 3 Critical.",
                     "categoryid" => "Необов'язковий додатний integer ID категорії; початкові ID: 1–5.",
                     "assigneeid" => "Необов'язковий додатний integer ID відповідального працівника.",
+                    "onlyunassigned" => "Необов'язковий boolean; true повертає лише заявки без виконавця. Не передавати разом з assigneeId.",
                     "search" => "Необов'язковий рядок; пошук без урахування регістру в Title або Description, пробільне значення ігнорується.",
                     "sortdirection" => "Необов'язковий рядок asc або desc; за замовчуванням desc.",
                     _ => parameter.Description

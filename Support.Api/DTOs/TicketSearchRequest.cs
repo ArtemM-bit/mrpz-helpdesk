@@ -11,6 +11,7 @@ namespace Support.Api.DTOs;
 /// <param name="AssigneeId">Необов'язковий додатний ID відповідального працівника.</param>
 /// <param name="SortDirection">Необов'язкове asc або desc; за замовчуванням desc. Порядок при однаковій даті створення стабільний за ID за зростанням.</param>
 /// <param name="Limit">Необов'язкова максимальна кількість результатів від 1 до 100.</param>
+/// <param name="OnlyUnassigned">Якщо true, повертаються лише заявки без відповідального; не можна передавати разом з AssigneeId.</param>
 public sealed record TicketSearchRequest(
     string? Search = null,
     int? CategoryId = null,
@@ -18,7 +19,8 @@ public sealed record TicketSearchRequest(
     Status? Status = null,
     int? AssigneeId = null,
     string? SortDirection = "desc",
-    int? Limit = null) : IValidatableObject
+    int? Limit = null,
+    bool OnlyUnassigned = false) : IValidatableObject
 {
     // Повертає всі помилки переданих фільтрів та прив’язує кожну до відповідного поля.
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -35,6 +37,13 @@ public sealed record TicketSearchRequest(
             yield return new ValidationResult(
                 "AssigneeId має бути більшим за 0.",
                 [nameof(AssigneeId)]);
+        }
+
+        if (OnlyUnassigned && AssigneeId.HasValue)
+        {
+            yield return new ValidationResult(
+                "OnlyUnassigned=true не можна передавати разом з AssigneeId.",
+                [nameof(OnlyUnassigned), nameof(AssigneeId)]);
         }
 
         if (Priority.HasValue && !Enum.IsDefined(Priority.Value))
