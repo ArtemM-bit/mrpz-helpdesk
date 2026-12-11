@@ -240,6 +240,10 @@ public sealed class TicketDeadlineServiceTests
             CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<CategoryStatisticsResponse>>([]);
 
+        public Task<IReadOnlyList<StatusStatisticsResponse>> GetStatusStatisticsAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<StatusStatisticsResponse>>([]);
+
         // Імітує відсутність користувача.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(null);

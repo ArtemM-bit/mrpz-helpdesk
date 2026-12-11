@@ -709,6 +709,9 @@ public sealed class TicketsControllerTests
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
+        public Task<IReadOnlyList<StatusStatisticsResponse>> GetStatusStatisticsAsync(
+            CancellationToken cancellationToken = default) => throw new NotImplementedException();
+
         // Передає час заданій тестом функції або повертає порожній список.
         public Task<IReadOnlyList<Ticket>> GetOverdueAsync(
             DateTimeOffset now,

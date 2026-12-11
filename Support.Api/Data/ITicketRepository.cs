@@ -29,6 +29,10 @@ public interface ITicketRepository
     Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
         CancellationToken cancellationToken = default);
 
+    // Повертає зведення для всіх визначених статусів, включно зі статусами без заявок.
+    Task<IReadOnlyList<StatusStatisticsResponse>> GetStatusStatisticsAsync(
+        CancellationToken cancellationToken = default);
+
     // Відбирає прострочені заявки відносно переданого часу. Типова реалізація повертає порожній список.
     Task<IReadOnlyList<Ticket>> GetOverdueAsync(
         DateTimeOffset now,

@@ -141,6 +141,9 @@ public sealed class TicketAssignmentServiceTests
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
+        public Task<IReadOnlyList<StatusStatisticsResponse>> GetStatusStatisticsAsync(
+            CancellationToken cancellationToken = default) => throw new NotImplementedException();
+
         // Повертає підготовленого користувача, якщо його ID збігається.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(user?.Id == id ? user : null);
