@@ -124,6 +124,25 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             .ToList();
     }
 
+    // Підраховує всі заявки за статусами та включає визначені статуси без заявок із нульовим лічильником.
+    public async Task<IReadOnlyList<StatusStatisticsResponse>> GetStatusStatisticsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var ticketCounts = await dbContext.Tickets
+            .AsNoTracking()
+            .GroupBy(ticket => ticket.Status)
+            .Select(group => new { Status = group.Key, TicketCount = group.Count() })
+            .ToDictionaryAsync(group => group.Status, group => group.TicketCount, cancellationToken);
+
+        return Enum.GetValues<Status>()
+            .OrderBy(status => (int)status)
+            .Select(status => new StatusStatisticsResponse(
+                status,
+                status.ToString(),
+                ticketCounts.GetValueOrDefault(status)))
+            .ToList();
+    }
+
     // Відбирає прострочені активні заявки й сортує за терміном виконання, а для однакових термінів — за ID.
     public async Task<IReadOnlyList<Ticket>> GetOverdueAsync(
         DateTimeOffset now,

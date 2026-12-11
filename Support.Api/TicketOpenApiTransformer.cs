@@ -46,6 +46,15 @@ public static class TicketOpenApiTransformer
         ]
         """;
 
+    private const string StatusStatisticsResponseExample = """
+        [
+          { "status": 0, "statusName": "New", "ticketCount": 5 },
+          { "status": 1, "statusName": "InProgress", "ticketCount": 3 },
+          { "status": 2, "statusName": "Resolved", "ticketCount": 0 },
+          { "status": 3, "statusName": "Closed", "ticketCount": 1 }
+        ]
+        """;
+
     private const string CreateRequestExample = """
         {
           "title": "Не працює принтер",
@@ -285,6 +294,15 @@ public static class TicketOpenApiTransformer
                 """;
             SetResponseDescription(operation, "200", "Усі категорії з кількістю заявок за всіма статусами; категорії без заявок мають `ticketCount: 0`.");
             SetContentExample(operation, "200", JsonNode.Parse(CategoryStatisticsResponseExample)!);
+        }
+        else if (path == "api/statistics/statuses" && context.Description.HttpMethod == "GET")
+        {
+            operation.Summary = "Статистика заявок за статусами";
+            operation.Description = """
+                Повертає кількість усіх збережених заявок для кожного визначеного статусу у числовому порядку: `New` (0), `InProgress` (1), `Resolved` (2), `Closed` (3). Кожен елемент містить `status` (числовий код), `statusName` (назву) та `ticketCount` (кількість заявок). Статуси без заявок включаються з `ticketCount: 0`. Результат не залежить від фільтрів `GET /api/tickets`.
+                """;
+            SetResponseDescription(operation, "200", "Усі чотири статуси у числовому порядку з кількістю заявок, включно з нульовими лічильниками.");
+            SetContentExample(operation, "200", JsonNode.Parse(StatusStatisticsResponseExample)!);
         }
         else if (path == "api/tickets/overdue" && context.Description.HttpMethod == "GET")
         {

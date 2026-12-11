@@ -193,6 +193,47 @@ public sealed class TicketRepositoryTests
         Assert.All(statistics, category => Assert.Equal(0, category.TicketCount));
     }
 
+    // Статистика статусів повертає всі визначені значення в числовому порядку з нульовими лічильниками.
+    [Fact]
+    public async Task GetStatusStatisticsAsync_NoTickets_ReturnsEveryStatusWithZeroCountInCodeOrder()
+    {
+        var options = new DbContextOptionsBuilder<SupportDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        await using var context = new SupportDbContext(options);
+        await context.Database.EnsureCreatedAsync();
+
+        var statistics = await new TicketRepository(context).GetStatusStatisticsAsync();
+
+        Assert.Equal([Status.New, Status.InProgress, Status.Resolved, Status.Closed], statistics.Select(item => item.Status));
+        Assert.Equal(["New", "InProgress", "Resolved", "Closed"], statistics.Select(item => item.StatusName));
+        Assert.All(statistics, item => Assert.Equal(0, item.TicketCount));
+    }
+
+    // Підрахунок охоплює всі збережені заявки, а незаповнений статус має нульовий лічильник.
+    [Fact]
+    public async Task GetStatusStatisticsAsync_CountsTicketsAndIncludesEmptyStatuses()
+    {
+        var options = new DbContextOptionsBuilder<SupportDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        await using var context = new SupportDbContext(options);
+        await context.Database.EnsureCreatedAsync();
+        context.Tickets.AddRange(
+            CreateTicket(Status.New, 1),
+            CreateTicket(Status.New, 2),
+            CreateTicket(Status.InProgress, 1),
+            CreateTicket(Status.Closed, 3));
+        await context.SaveChangesAsync();
+
+        var statistics = await new TicketRepository(context).GetStatusStatisticsAsync();
+
+        Assert.Equal([2, 1, 0, 1], statistics.Select(item => item.TicketCount));
+        Assert.Equal(4, statistics.Sum(item => item.TicketCount));
+    }
+
     // Підрахунок у кожній категорії враховує всі статуси.
     [Fact]
     public async Task GetCategoryStatisticsAsync_CountsEveryStatusPerCategory()

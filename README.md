@@ -327,6 +327,25 @@ GET /api/statistics/categories
 ]
 ```
 
+### `GET /api/statistics/statuses`
+
+Повертає статистику для всіх збережених заявок незалежно від фільтрів `GET /api/tickets`. Відповідь завжди містить чотири статуси в порядку числових кодів: `New` (0), `InProgress` (1), `Resolved` (2) і `Closed` (3). Для статусів без заявок `ticketCount` дорівнює `0`.
+
+Кожен елемент містить `status` (числовий код), `statusName` (назва) та `ticketCount` (кількість заявок).
+
+```http
+GET /api/statistics/statuses
+```
+
+```json
+[
+  { "status": 0, "statusName": "New", "ticketCount": 5 },
+  { "status": 1, "statusName": "InProgress", "ticketCount": 3 },
+  { "status": 2, "statusName": "Resolved", "ticketCount": 0 },
+  { "status": 3, "statusName": "Closed", "ticketCount": 1 }
+]
+```
+
 ## CI та публікація контейнера
 
 GitHub Actions перевіряє pull request до `main` і push до `main`. Інтеграційні тести використовують PostgreSQL 17. Після успішних перевірок push до `main` окремий CD публікує образ `ghcr.io/artemm-bit/mrpz-helpdesk` у GitHub Container Registry. Деталі наведено в розділі [CI/CD у GitHub Actions](#cicd-у-github-actions).

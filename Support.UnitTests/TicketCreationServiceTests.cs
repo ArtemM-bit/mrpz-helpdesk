@@ -124,6 +124,9 @@ public sealed class TicketCreationServiceTests
         public Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
             CancellationToken cancellationToken = default) => throw new NotImplementedException();
 
+        public Task<IReadOnlyList<StatusStatisticsResponse>> GetStatusStatisticsAsync(
+            CancellationToken cancellationToken = default) => throw new NotImplementedException();
+
         // Імітує відсутність користувача.
         public Task<User?> GetUserByIdAsync(int id, CancellationToken cancellationToken = default) =>
             Task.FromResult<User?>(null);
