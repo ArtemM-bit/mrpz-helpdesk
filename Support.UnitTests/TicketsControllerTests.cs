@@ -302,6 +302,35 @@ public sealed class TicketsControllerTests
         Assert.False(repositoryCalled);
     }
 
+    // Конфлікт OnlyUnassigned та AssigneeId повертає 400 з поясненням до читання сховища.
+    [Fact]
+    public async Task Search_OnlyUnassignedWithAssigneeId_Returns400WithoutReadingStorage()
+    {
+        var repositoryCalled = false;
+        var repository = new StubTicketRepository(searchAsync: _ =>
+        {
+            repositoryCalled = true;
+            return Task.FromResult<IReadOnlyList<Ticket>>([]);
+        });
+        var controller = new TicketsController(
+            new StubTicketCreationService(_ => throw new InvalidOperationException()),
+            repository,
+            new StubTicketAssignmentService(_ => throw new InvalidOperationException()),
+            UnusedStatusService(),
+            UnusedCommentService(),
+            UnusedDeadlineService());
+
+        var result = await controller.Search(
+            new TicketSearchRequest(AssigneeId: 2, OnlyUnassigned: true),
+            CancellationToken.None);
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
+        var problem = Assert.IsType<ValidationProblemDetails>(badRequest.Value);
+        Assert.Contains(nameof(TicketSearchRequest.OnlyUnassigned), problem.Errors.Keys);
+        Assert.Contains("AssigneeId", problem.Errors[nameof(TicketSearchRequest.OnlyUnassigned)][0]);
+        Assert.False(repositoryCalled);
+    }
+
     // Limit поза діапазоном 1–100 дає 400 і не запускає пошук у сховищі.
     [Theory]
     [InlineData(0)]

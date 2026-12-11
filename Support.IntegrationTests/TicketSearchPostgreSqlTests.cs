@@ -85,6 +85,28 @@ public sealed class TicketSearchPostgreSqlTests
     }
 
     [Fact]
+    public async Task SearchAsync_FiltersUnassignedAndCombinesWithStatus()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var unassignedNew = CreateTicket("New unassigned", Id(1), Status.New);
+        var unassignedClosed = CreateTicket("Closed unassigned", Id(2), Status.Closed);
+        var assignedNew = CreateTicket("New assigned", Id(3), Status.New, assigneeId: 2);
+        database.Context.Tickets.AddRange(unassignedNew, unassignedClosed, assignedNew);
+        await database.Context.SaveChangesAsync();
+
+        var repository = new TicketRepository(database.Context);
+        var all = await repository.SearchAsync(new TicketSearchRequest(OnlyUnassigned: false));
+        var unassigned = await repository.SearchAsync(new TicketSearchRequest(OnlyUnassigned: true));
+        var unassignedNewResults = await repository.SearchAsync(new TicketSearchRequest(
+            Status: Status.New,
+            OnlyUnassigned: true));
+
+        Assert.Equal(3, all.Count);
+        Assert.Equal([unassignedNew.Id, unassignedClosed.Id], unassigned.Select(ticket => ticket.Id));
+        Assert.Equal([unassignedNew.Id], unassignedNewResults.Select(ticket => ticket.Id));
+    }
+
+    [Fact]
     public async Task SearchAsync_TreatsLikeSpecialCharactersLiterallyAndReturnsNoResultsForUnknownIds()
     {
         await using var database = await PostgreSqlTestDatabase.CreateAsync();

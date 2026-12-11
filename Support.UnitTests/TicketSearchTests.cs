@@ -112,6 +112,32 @@ public sealed class TicketSearchTests
         Assert.Equal([assignedToTwo.Id], results.Select(ticket => ticket.Id));
     }
 
+    // Фільтр непризначених заявок можна вимкнути, а при увімкненні він комбінується зі статусом.
+    [Fact]
+    public async Task SearchAsync_FiltersUnassignedAndCombinesWithOtherFilters()
+    {
+        await using var context = await CreateContextAsync();
+        var unassignedNew = CreateTicket("New unassigned", "Description", Status.New, id: Id(1));
+        var unassignedClosed = CreateTicket("Closed unassigned", "Description", Status.Closed, id: Id(2));
+        var assignedNew = CreateTicket("New assigned", "Description", Status.New, id: Id(3));
+        assignedNew.AssigneeId = 2;
+        context.Tickets.AddRange(unassignedNew, unassignedClosed, assignedNew);
+        await context.SaveChangesAsync();
+
+        var repository = new TicketRepository(context);
+        var defaultResults = await repository.SearchAsync(new TicketSearchRequest());
+        var disabledResults = await repository.SearchAsync(new TicketSearchRequest(OnlyUnassigned: false));
+        var unassignedResults = await repository.SearchAsync(new TicketSearchRequest(OnlyUnassigned: true));
+        var combinedResults = await repository.SearchAsync(new TicketSearchRequest(
+            Status: Status.New,
+            OnlyUnassigned: true));
+
+        Assert.Equal([unassignedNew.Id, unassignedClosed.Id, assignedNew.Id], defaultResults.Select(ticket => ticket.Id));
+        Assert.Equal(defaultResults.Select(ticket => ticket.Id), disabledResults.Select(ticket => ticket.Id));
+        Assert.Equal([unassignedNew.Id, unassignedClosed.Id], unassignedResults.Select(ticket => ticket.Id));
+        Assert.Equal([unassignedNew.Id], combinedResults.Select(ticket => ticket.Id));
+    }
+
     // Збіг українського тексту без урахування регістру поєднується з усіма іншими фільтрами.
     [Fact]
     public async Task SearchAsync_UsesUkrainianCaseInsensitiveTextWithAllFilters()
@@ -182,6 +208,7 @@ public sealed class TicketSearchTests
         {
             new TicketSearchRequest(CategoryId: 0),
             new TicketSearchRequest(AssigneeId: -1),
+            new TicketSearchRequest(OnlyUnassigned: true, AssigneeId: 2),
             new TicketSearchRequest(Priority: (Priority)99),
             new TicketSearchRequest(Status: (Status)99),
             new TicketSearchRequest(SortDirection: "sideways"),
@@ -206,6 +233,8 @@ public sealed class TicketSearchTests
         Assert.Equal("desc", new TicketSearchRequest().SortDirection);
         Assert.True(Validate(new TicketSearchRequest(SortDirection: " ASC ")));
         Assert.True(Validate(new TicketSearchRequest(CategoryId: 1, AssigneeId: 2)));
+        Assert.True(Validate(new TicketSearchRequest(OnlyUnassigned: true)));
+        Assert.True(Validate(new TicketSearchRequest(OnlyUnassigned: false, AssigneeId: 2)));
         Assert.True(Validate(new TicketSearchRequest(Limit: 1)));
         Assert.True(Validate(new TicketSearchRequest(Limit: 100)));
         Assert.True(Validate(new TicketSearchRequest()));

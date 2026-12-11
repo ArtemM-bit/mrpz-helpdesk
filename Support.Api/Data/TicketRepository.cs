@@ -58,6 +58,11 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             query = query.Where(ticket => ticket.AssigneeId == search.AssigneeId.Value);
         }
 
+        if (search.OnlyUnassigned)
+        {
+            query = query.Where(ticket => ticket.AssigneeId == null);
+        }
+
         // Текстовий фільтр шукає підрядок у заголовку або описі без урахування регістру.
         var searchText = search.Search?.Trim();
         if (!string.IsNullOrEmpty(searchText))
