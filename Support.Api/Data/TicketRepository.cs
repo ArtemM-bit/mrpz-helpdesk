@@ -100,6 +100,19 @@ public sealed class TicketRepository(SupportDbContext dbContext) : ITicketReposi
             .ToListAsync(cancellationToken);
     }
 
+    // Відбирає працівників підтримки й сортує їх за повним ім'ям за зростанням.
+    public async Task<IReadOnlyList<SupportUserResponse>> GetSupportEmployeesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Users
+            .AsNoTracking()
+            .Where(user => user.IsSupportEmployee)
+            .OrderBy(user => user.FullName)
+            .ThenBy(user => user.Id)
+            .Select(user => new SupportUserResponse(user.Id, user.FullName))
+            .ToListAsync(cancellationToken);
+    }
+
     // Підраховує заявки за категоріями, а потім додає нуль для категорій без заявок.
     public async Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
         CancellationToken cancellationToken = default)
