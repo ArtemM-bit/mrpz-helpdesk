@@ -25,6 +25,11 @@ public interface ITicketRepository
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<CategoryResponse>>([]);
 
+    // Повертає працівників підтримки за ID і повним іменем, відсортованих за ім'ям.
+    Task<IReadOnlyList<SupportUserResponse>> GetSupportEmployeesAsync(
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<SupportUserResponse>>([]);
+
     // Повертає зведення для всіх категорій, включно з порожніми.
     Task<IReadOnlyList<CategoryStatisticsResponse>> GetCategoryStatisticsAsync(
         CancellationToken cancellationToken = default);
