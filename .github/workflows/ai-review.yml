@@ -1,0 +1,69 @@
+name: AI Review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ai_review:
+    name: Review pull request with Copilot CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out pull request with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Copilot CLI
+        run: npm install --global @github/copilot@1.0.125
+
+      - name: Review pull request diff
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          copilot \
+            --prompt "Review PR #${PR_NUMBER}. Inspect the changes using git diff ${PR_BASE_SHA}...${PR_HEAD_SHA}. Review the diff for actionable bugs and regressions, and read surrounding source code only when needed. Do not edit or create files. Use only read tools and git diff. Return concise findings with severity and file/line references, or explicitly say that you found no issues." \
+            --available-tools='read,shell(git diff)' \
+            --allow-tool='read,shell(git diff)' \
+            --silent \
+            --no-ask-user \
+            --no-auto-update \
+            > copilot-review.md
+
+          if ! grep -q '[^[:space:]]' copilot-review.md; then
+            echo '::error::Copilot CLI returned an empty review.'
+            exit 1
+          fi
+
+      - name: Post review as a pull request comment
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const review = fs.readFileSync('copilot-review.md', 'utf8').trim();
+            if (!review) {
+              throw new Error('Copilot CLI review is empty.');
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `## Copilot CLI review\n\n${review}`,
+            });
