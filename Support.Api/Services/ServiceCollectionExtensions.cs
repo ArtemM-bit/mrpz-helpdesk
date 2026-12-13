@@ -21,6 +21,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITicketAssignmentService, TicketAssignmentService>();
         services.AddScoped<ITicketDeadlineService, TicketDeadlineService>();
         services.AddScoped<ITicketStatusService, TicketStatusService>();
+        services.AddScoped<ITicketPriorityService, TicketPriorityService>();
         services.AddScoped<ITicketCommentService, TicketCommentService>();
 
         return services;

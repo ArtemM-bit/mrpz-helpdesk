@@ -204,6 +204,46 @@ public sealed class TicketsController(
         }
     }
 
+    /// <summary>Змінює пріоритет незакритої заявки.</summary>
+    /// <param name="id">UUID заявки.</param>
+    /// <param name="request">Обов’язковий числовий код нового пріоритету від 0 до 3.</param>
+    /// <param name="ticketPriorityService">Сервіс зміни пріоритету.</param>
+    /// <param name="cancellationToken">Токен скасування запиту.</param>
+    /// <response code="200">Повертає оновлену заявку.</response>
+    /// <response code="400">Поле priority відсутнє або має некоректне значення.</response>
+    /// <response code="404">Заявку не знайдено.</response>
+    /// <response code="409">Заявку закрито.</response>
+    [HttpPatch("{id:guid}/priority")]
+    [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<TicketResponse>> ChangePriority(
+        Guid id,
+        [FromBody] ChangeTicketPriorityRequest request,
+        [FromServices] ITicketPriorityService ticketPriorityService,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await ticketPriorityService.ChangePriorityAsync(id, request, cancellationToken);
+            return result.Error switch
+            {
+                TicketPriorityError.InvalidPriority => BadRequest(),
+                TicketPriorityError.TicketNotFound => NotFound(),
+                TicketPriorityError.TicketClosed => Conflict(),
+                _ => Ok(result.Ticket)
+            };
+        }
+        catch (Exception exception) when (exception is DbUpdateException or DbException)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status500InternalServerError,
+                title: "Не вдалося зберегти заявку.");
+        }
+    }
+
     // Обробляє зміну статусу. Заборонений перехід і відсутність відповідального для початку роботи дають 409.
     [HttpPatch("{id:guid}/status")]
     [ProducesResponseType(typeof(TicketResponse), StatusCodes.Status200OK)]

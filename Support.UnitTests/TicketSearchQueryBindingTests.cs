@@ -45,6 +45,40 @@ public sealed class TicketSearchQueryBindingTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"priority\":4}")]
+    public async Task ChangePriority_MissingOrInvalidPriority_Returns400(string requestBody)
+    {
+        using var host = await new HostBuilder()
+            .ConfigureWebHost(webHost => webHost
+                .UseTestServer()
+                .ConfigureServices(services =>
+                {
+                    services.AddControllers()
+                        .AddApplicationPart(typeof(TicketsController).Assembly);
+                    services.AddSingleton(CreateUnused<ITicketCreationService>());
+                    services.AddSingleton(CreateUnused<ITicketRepository>());
+                    services.AddSingleton(CreateUnused<ITicketAssignmentService>());
+                    services.AddSingleton(CreateUnused<ITicketStatusService>());
+                    services.AddSingleton(CreateUnused<ITicketCommentService>());
+                    services.AddSingleton(CreateUnused<ITicketDeadlineService>());
+                    services.AddSingleton(CreateUnused<ITicketPriorityService>());
+                })
+                .Configure(app =>
+                {
+                    app.UseRouting();
+                    app.UseEndpoints(endpoints => endpoints.MapControllers());
+                }))
+            .StartAsync();
+        using var client = host.GetTestClient();
+        using var content = new StringContent(requestBody, System.Text.Encoding.UTF8, "application/json");
+
+        var response = await client.PatchAsync($"/api/tickets/{Guid.NewGuid()}/priority", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task Search_OnlyUnassignedBindsQueryAndRejectsConflictingAssignee()
     {
