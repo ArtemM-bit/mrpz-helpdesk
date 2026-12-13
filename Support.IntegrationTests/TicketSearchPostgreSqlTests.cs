@@ -1,12 +1,33 @@
 using Support.Api.Data;
 using Support.Api.DTOs;
 using Support.Api.Models;
+using Support.Api.Services;
 
 namespace Support.IntegrationTests;
 
 [Collection("PostgreSQL integration tests")]
 public sealed class TicketSearchPostgreSqlTests
 {
+    [Fact]
+    public async Task ChangePriorityAsync_PersistsPriorityInPostgreSql()
+    {
+        await using var database = await PostgreSqlTestDatabase.CreateAsync();
+        var ticket = CreateTicket("Priority persistence", Id(1));
+        database.Context.Tickets.Add(ticket);
+        await database.Context.SaveChangesAsync();
+
+        var service = new TicketPriorityService(new TicketRepository(database.Context));
+        var result = await service.ChangePriorityAsync(
+            ticket.Id,
+            new ChangeTicketPriorityRequest { Priority = (int)Priority.Critical });
+        var persistedTicket = await new TicketRepository(database.Context).GetByIdAsync(ticket.Id);
+
+        Assert.True(result.IsSuccessful);
+        Assert.Equal(Priority.Critical, result.Ticket?.Priority);
+        Assert.NotNull(persistedTicket);
+        Assert.Equal(Priority.Critical, persistedTicket.Priority);
+    }
+
     [Fact]
     public async Task EmptyDatabase_HasZeroStatistics()
     {

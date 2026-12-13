@@ -25,6 +25,7 @@ public sealed class TicketsControllerTests
         var assignMethod = typeof(TicketsController).GetMethod(nameof(TicketsController.Assign));
         var deadlineMethod = typeof(TicketsController).GetMethod(nameof(TicketsController.UpdateDeadline));
         var changeStatusMethod = typeof(TicketsController).GetMethod(nameof(TicketsController.ChangeStatus));
+        var changePriorityMethod = typeof(TicketsController).GetMethod(nameof(TicketsController.ChangePriority));
         var createCommentMethod = typeof(TicketsController).GetMethod(nameof(TicketsController.CreateComment));
         var getCommentsMethod = typeof(TicketsController).GetMethod(nameof(TicketsController.GetComments));
 
@@ -41,6 +42,8 @@ public sealed class TicketsControllerTests
         Assert.Equal("{id:guid}/deadline", deadlineMethod.GetCustomAttribute<HttpPatchAttribute>()?.Template);
         Assert.NotNull(changeStatusMethod);
         Assert.Equal("{id:guid}/status", changeStatusMethod.GetCustomAttribute<HttpPatchAttribute>()?.Template);
+        Assert.NotNull(changePriorityMethod);
+        Assert.Equal("{id:guid}/priority", changePriorityMethod.GetCustomAttribute<HttpPatchAttribute>()?.Template);
         Assert.NotNull(createCommentMethod);
         Assert.Equal("{id:guid}/comments", createCommentMethod.GetCustomAttribute<HttpPostAttribute>()?.Template);
         Assert.NotNull(getCommentsMethod);
@@ -633,6 +636,58 @@ public sealed class TicketsControllerTests
         Assert.Equal(expectedStatus, status);
     }
 
+    [Fact]
+    public async Task ChangePriority_ValidRequest_Returns200WithUpdatedTicket()
+    {
+        var response = CreateResponse() with { Priority = Priority.Critical };
+        var result = await new TicketsController(
+            new StubTicketCreationService(_ => throw new InvalidOperationException()),
+            new StubTicketRepository(),
+            new StubTicketAssignmentService(_ => throw new InvalidOperationException()),
+            UnusedStatusService(),
+            UnusedCommentService(),
+            UnusedDeadlineService()).ChangePriority(
+                response.Id,
+                new ChangeTicketPriorityRequest { Priority = (int)Priority.Critical },
+                new StubTicketPriorityService((_, _) => Task.FromResult(
+                    new TicketPriorityResult(response, TicketPriorityError.None))),
+                CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        Assert.Equal(StatusCodes.Status200OK, ok.StatusCode);
+        Assert.Equal(response, ok.Value);
+    }
+
+    [Theory]
+    [InlineData(TicketPriorityError.InvalidPriority, StatusCodes.Status400BadRequest)]
+    [InlineData(TicketPriorityError.TicketNotFound, StatusCodes.Status404NotFound)]
+    [InlineData(TicketPriorityError.TicketClosed, StatusCodes.Status409Conflict)]
+    public async Task ChangePriority_FailedOperation_ReturnsMappedStatus(
+        TicketPriorityError priorityError,
+        int expectedStatus)
+    {
+        var result = await new TicketsController(
+            new StubTicketCreationService(_ => throw new InvalidOperationException()),
+            new StubTicketRepository(),
+            new StubTicketAssignmentService(_ => throw new InvalidOperationException()),
+            UnusedStatusService(),
+            UnusedCommentService(),
+            UnusedDeadlineService()).ChangePriority(
+                Guid.NewGuid(),
+                new ChangeTicketPriorityRequest { Priority = (int)Priority.High },
+                new StubTicketPriorityService((_, _) => Task.FromResult(
+                    new TicketPriorityResult(null, priorityError))),
+                CancellationToken.None);
+
+        var status = result.Result switch
+        {
+            ObjectResult objectResult => objectResult.StatusCode,
+            StatusCodeResult statusCodeResult => statusCodeResult.StatusCode,
+            _ => null
+        };
+        Assert.Equal(expectedStatus, status);
+    }
+
     // Створює стандартний запит для тестів контролера.
     private static CreateTicketRequest ValidRequest() => new()
     {
@@ -745,6 +800,16 @@ public sealed class TicketsControllerTests
             Guid ticketId,
             AssignTicketRequest request,
             CancellationToken cancellationToken = default) => assignAsync(ticketId);
+    }
+
+    private sealed class StubTicketPriorityService(
+        Func<Guid, ChangeTicketPriorityRequest, Task<TicketPriorityResult>> changePriorityAsync)
+        : ITicketPriorityService
+    {
+        public Task<TicketPriorityResult> ChangePriorityAsync(
+            Guid ticketId,
+            ChangeTicketPriorityRequest request,
+            CancellationToken cancellationToken = default) => changePriorityAsync(ticketId, request);
     }
 
     // Повертає заданий результат переходу для перевірки HTTP-коду.

@@ -150,6 +150,12 @@ public static class TicketOpenApiTransformer
         }
         """;
 
+    private const string ChangePriorityRequestExample = """
+        {
+          "priority": 2
+        }
+        """;
+
     private const string SetFirstDeadlineRequestExample = """
         {
           "dueAt": "2026-12-01T10:00:00+02:00"
@@ -366,6 +372,17 @@ public static class TicketOpenApiTransformer
             SetResponseDescription(operation, "404", "Заявку з таким UUID не знайдено; тіло відповіді відсутнє.");
             SetResponseDescription(operation, "409", "Заявка вже має статус `Closed` і не може бути змінена; тіло відповіді відсутнє.");
             SetContentExample(operation, "200", JsonNode.Parse(AssignedTicketResponseExample)!);
+        }
+        else if (path == "api/tickets/{id}/priority" && context.Description.HttpMethod == "PATCH")
+        {
+            operation.Summary = "Змінити пріоритет заявки";
+            operation.Description = "Приймає обов'язкове поле `priority`: `0` = `Low`, `1` = `Medium`, `2` = `High`, `3` = `Critical`. Повертає оновлену заявку; повторне встановлення поточного пріоритету успішне, якщо заявка не закрита. Для закритої заявки завжди повертається `409 Conflict`, зокрема коли запитаний пріоритет уже встановлено.";
+            SetRequestExample(operation, ChangePriorityRequestExample);
+            SetResponseDescription(operation, "200", "Пріоритет змінено або залишився тим самим; повертається актуальна заявка.");
+            SetResponseDescription(operation, "400", "Поле `priority` відсутнє або не належить діапазону `0`–`3`; повертається ValidationProblemDetails.");
+            SetResponseDescription(operation, "404", "Заявку з таким UUID не знайдено; тіло відповіді відсутнє.");
+            SetResponseDescription(operation, "409", "Заявка має статус `Closed`; змінювати її пріоритет заборонено.");
+            SetContentExample(operation, "200", JsonNode.Parse(TicketResponseExample)!);
         }
         else if (path == "api/tickets/{id}/status" && context.Description.HttpMethod == "PATCH")
         {
